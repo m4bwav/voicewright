@@ -16,7 +16,7 @@ import urllib.request
 import wave
 from pathlib import Path
 
-VERSION = "0.1.11"
+VERSION = "0.2.0"
 SCHEMA = 1
 MODEL_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_CAM++.onnx"
 MODEL_NAME = "wespeaker_en_voxceleb_CAM++.onnx"
@@ -697,8 +697,19 @@ def cmd_finish(a):
     return 0
 
 
+def review_files(a):
+    """Clips named on the command line, then the kept takes from a `vw.py takes --json` file."""
+    files = list(a.files or [])
+    if getattr(a, "takes", None):
+        files += json.loads(Path(a.takes).read_text(encoding="utf-8")).get("keep", [])
+    return files
+
+
 def cmd_review(a):
     """Join a batch into one review clip with gaps, and write the list of what plays when."""
+    files = review_files(a)
+    if not files:
+        die("nothing to review")
     if not shutil.which("ffmpeg"):
         die("review needs ffmpeg")
     t, rows, inputs = 0.0, [], []
@@ -707,7 +718,7 @@ def cmd_review(a):
         lst = Path(tmp) / "l.txt"
         gap = Path(tmp) / "gap.wav"
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono", "-t", "0.7", "-c:a", "pcm_s16le", str(gap)], check=True)
-        for i, p in enumerate(a.files):
+        for i, p in enumerate(files):
             c = Path(tmp) / ("c%d.wav" % i)
             subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", p, "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", str(c)], check=True)
             pcm, sr = read_pcm(c)
@@ -720,7 +731,315 @@ def cmd_review(a):
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     write_lf(Path(a.out + ".txt"), "\n".join(rows) + "\n")
-    print("%s: %d clips, %.1f s; timing in %s.txt" % (a.out, len(a.files), t, a.out))
+    print("%s: %d clips, %.1f s; timing in %s.txt" % (a.out, len(files), t, a.out))
+    return 0
+
+
+# ---- words, takes, splice
+
+def norm_words(s):
+    """Lower case, no punctuation, apostrophes dropped. Seed-TTS (arXiv 2406.02430) scores WER on normalised text."""
+    s = "".join(c if c.isalnum() or c.isspace() else ("" if c in "'’" else " ") for c in s.lower())
+    return s.split()
+
+
+def edit_counts(ref, hyp):
+    """Substitutions, deletions, insertions of hyp against ref (Levenshtein with backtrace).
+    The WER and CER of Seed-TTS (arXiv 2406.02430) and VALL-E (arXiv 2301.02111) count exactly these."""
+    n, m = len(ref), len(hyp)
+    d = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n + 1):
+        d[i][0] = i
+    for j in range(m + 1):
+        d[0][j] = j
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (ref[i - 1] != hyp[j - 1]))
+    i, j, sub, dele, ins = n, m, 0, 0, 0
+    while i or j:
+        if i and j and d[i][j] == d[i - 1][j - 1] + (ref[i - 1] != hyp[j - 1]):
+            sub += ref[i - 1] != hyp[j - 1]
+            i, j = i - 1, j - 1
+        elif i and d[i][j] == d[i - 1][j] + 1:
+            dele += 1
+            i -= 1
+        else:
+            ins += 1
+            j -= 1
+    return sub, dele, ins
+
+
+def error_rate(ref_text, hyp_text, chars=False):
+    """WER, or CER with chars=True, plus the counts. From Seed-TTS (arXiv 2406.02430)."""
+    r, h = norm_words(ref_text), norm_words(hyp_text)
+    if chars:
+        r, h = list("".join(r)), list("".join(h))
+    s, dl, i = edit_counts(r, h)
+    return (s + dl + i) / max(1, len(r)), s, dl, i
+
+
+def clip_key(path):
+    """(voice, line id, take) from `<voice>_<id>_t<take>`, else (None, stem, None)."""
+    stem = Path(path).stem
+    head, sep, take = stem.rpartition("_t")
+    if sep and take.isdigit() and "_" in head:
+        voice, _, lid = head.partition("_")
+        return voice, lid, int(take)
+    return None, stem, None
+
+
+def load_lines(texts):
+    """--text: literal lines, a text file (one line per clip), or a line list (.json list of id/text/target_s, or
+    a dict id -> text). Returns (by_id, in_order)."""
+    if texts and len(texts) == 1 and Path(texts[0]).is_file():
+        p = Path(texts[0])
+        raw = p.read_text(encoding="utf-8")
+        if p.suffix.lower() == ".json":
+            d = json.loads(raw)
+            if isinstance(d, dict):
+                d = [{"id": k, "text": v} if isinstance(v, str) else dict(v, id=k) for k, v in d.items()]
+            return {str(x["id"]): x for x in d if "id" in x}, [x for x in d]
+        rows = [{"text": t} for t in raw.splitlines() if t.strip()]
+        return {}, rows
+    return {}, [{"text": t} for t in (texts or [])]
+
+
+def line_for(path, i, by_id, order):
+    _, lid, _ = clip_key(path)
+    if lid in by_id:
+        return by_id[lid]
+    if len(order) == 1:
+        return order[0]
+    return order[i] if i < len(order) else {}
+
+
+def load_asr(path):
+    if not path:
+        return {}
+    d = json.loads(Path(path).read_text(encoding="utf-8"))
+    return {Path(k).stem: v for k, v in d.items()}
+
+
+def voiced_seconds(pcm, sr):
+    """Seconds of 50 ms frames within 30 dB of the loudest one, as measure_level counts speech."""
+    dbs = [db(f) for f in frame_rms(pcm, sr)]
+    top = max(dbs) if dbs else -180
+    return sum(1 for d in dbs if d > top - 30) * 0.05
+
+
+def word_row(path, line, asr, cap, chars):
+    """One clip against its script line. VALL-E (arXiv 2301.02111) names skipped and repeated words as the
+    sampling fault; the counts say which."""
+    pcm, sr = read_pcm(path)
+    text = line.get("text", "")
+    words = len(norm_words(text))
+    secs = len(pcm) / sr
+    vs = voiced_seconds(pcm, sr)
+    row = {"file": str(path), "words": words, "seconds": round(secs, 2),
+           "s_per_word": round(secs / words, 2) if words else None,
+           "chars_per_voiced_s": round(len("".join(norm_words(text))) / vs, 2) if vs and text else None}
+    hyp = asr.get(Path(path).stem)
+    if hyp is None:
+        row["status"] = "NO-ASR"
+        return row
+    rate, s, dl, i = error_rate(text, hyp, chars)
+    row.update({"cer" if chars else "wer": round(rate, 3), "sub": s, "del": dl, "ins": i,
+                "status": "PASS" if rate <= cap else "CHECK"})
+    return row
+
+
+def cmd_words(a):
+    """Intelligibility: an ASR transcript against the script, per clip. Without transcripts, pace only."""
+    by_id, order = load_lines(a.text)
+    asr = load_asr(a.asr)
+    bad = 0
+    for i, p in enumerate(a.clips):
+        r = word_row(p, line_for(p, i, by_id, order), asr, a.max, a.cer)
+        bad += r["status"] == "CHECK"
+        if a.json:
+            print(json.dumps(r))
+        else:
+            k = "cer" if a.cer else "wer"
+            err = ("%s %.3f sub %d del %d ins %d" % (k, r[k], r["sub"], r["del"], r["ins"])) if k in r else "no transcript"
+            print("%s %s  %s s/word %s  %s" % (r["status"], p, err, r["s_per_word"], "cps %s" % r["chars_per_voiced_s"]))
+    return 1 if bad else 0
+
+
+HARD = ("clipping", "noise floor", "level jump", "tail", "steady tone")
+
+
+def soft_embedder():
+    np = need_numpy()
+    try:
+        import onnxruntime as ort
+    except ImportError:
+        return None
+    if np is None or not model_path().is_file():
+        return None
+    return np, ort.InferenceSession(str(model_path()), providers=["CPUExecutionProvider"])
+
+
+def fit(seconds, target, tol):
+    """Duration gate. IndexTTS2 (arXiv 2506.21619) renders to a target length; this checks a take fits one."""
+    if not target:
+        return None, ""
+    off = (seconds - target) / target
+    if abs(off) <= tol:
+        return "fits", ""
+    if off > 0:
+        return "too long", "trim pauses, or retake faster or with a target length"
+    return "too short", "retake slower, or pad a pause at a turn"
+
+
+def cmd_takes(a):
+    """Best of N per line. Llasa (arXiv 2502.04128): gate on hard checks first, then rank by speaker similarity,
+    since searching on one score alone drags others down; a person listens to the top takes last.
+    E2 TTS (arXiv 2406.18009) and F5-TTS (arXiv 2410.06885): score several seeds, and filter alignment
+    failures before ranking, since ranking cannot rescue them."""
+    f, d = load(a.bible)
+    v = next((x for x in d["voices"] if voice_id(x) == a.voice), None)
+    if not v:
+        die("no voice %s" % a.voice)
+    by_id, order = load_lines(a.text)
+    if a.targets:
+        by_id.update(load_lines([a.targets])[0])
+    asr = load_asr(a.asr)
+    groups = {}
+    for i, p in enumerate(a.takes):
+        groups.setdefault(clip_key(p)[1] if clip_key(p)[2] is not None else "line", []).append((i, p))
+    ctx, ref = None, None
+    refs = voice_clips(f, v)
+    if refs and not a.no_sim:
+        ctx = soft_embedder()
+        if ctx:
+            ref = centroid(refs, ctx)
+    out = []
+    for lid, items in groups.items():
+        rows = []
+        for i, p in items:
+            line = line_for(p, i, by_id, order)
+            r = word_row(p, line, asr, a.max, False)
+            pcm, sr = read_pcm(p)
+            m = measure_level(pcm, sr)
+            m.update(measure_spectrum(pcm, sr))
+            e, w = judge(m)
+            r["drop"] = ["measure: " + x for x in e + w if x.startswith(HARD)]
+            r["listen"] = [x for x in w if not x.startswith(HARD)]
+            if r.get("status") == "CHECK":
+                r["drop"].append("wer %.3f over %.2f" % (r["wer"], a.max))
+            target = a.target_s or line.get("target_s")
+            r["fit"], hint = fit(r["seconds"], target, a.tol)
+            if r["fit"] not in (None, "fits"):
+                r["drop"].append("%s for %.2f s: %s" % (r["fit"], target, hint))
+            rows.append(r)
+        if not asr:
+            cps = sorted(r["chars_per_voiced_s"] for r in rows if r["chars_per_voiced_s"])
+            if len(cps) >= 3:
+                med = cps[len(cps) // 2]
+                for r in rows:
+                    c = r["chars_per_voiced_s"]
+                    if c and abs(c - med) / med > a.band:
+                        r["drop"].append("pace %.1f chars/s vs median %.1f: likely skip or repeat" % (c, med))
+        live = [r for r in rows if not r["drop"]]
+        if ctx and live:
+            for r, e in zip(live, embed([r["file"] for r in live], ctx)):
+                r["sim"] = round(float(ctx[0].dot(ref, e)), 3)
+        live.sort(key=lambda r: (-r.get("sim", 0), r.get("wer", 0), abs(r["seconds"] - (a.target_s or 0))))
+        out.append({"line": lid, "kept": [r["file"] for r in live[:a.keep]], "takes": rows})
+    if a.json:
+        print(json.dumps({"voice": a.voice, "lines": out, "keep": [k for g in out for k in g["kept"]]}, indent=1))
+    else:
+        for g in out:
+            print("line %s: %d takes, keep %s" % (g["line"], len(g["takes"]), ", ".join(g["kept"]) or "none: retake"))
+            for r in g["takes"]:
+                tag = "DROP" if r["drop"] else "KEEP" if r["file"] in g["kept"] else "ok"
+                extra = " sim %.3f" % r["sim"] if "sim" in r else ""
+                print("  %s %s %.2f s%s %s" % (tag, r["file"], r["seconds"], extra, "; ".join(r["drop"] + r["listen"])))
+        print("ranked, not judged: listen to the kept takes before picking (`vw.py review --takes`)")
+    return 0 if all(g["kept"] for g in out) else 1
+
+
+def quiet_point(pcm, sr, t, reach=0.15):
+    """Sample index of the quietest 10 ms frame within reach seconds of t. Voicebox (arXiv 2306.15687) edits
+    a span with its context; without an infill model, a cut at a quiet frame is the plain-DSP stand-in."""
+    n = max(1, sr // 100)
+    c = int(t * sr)
+    best, at = None, min(max(0, c), len(pcm))
+    for s in range(max(0, c - int(reach * sr)), min(len(pcm) - n, c + int(reach * sr)) + 1, n // 2 or 1):
+        e = sum(x * x for x in pcm[s:s + n])
+        k = (e, abs(s + n // 2 - c))
+        if best is None or k < best:
+            best, at = k, s + n // 2
+    return at
+
+
+def speech_rms(pcm, sr):
+    m = measure_level(pcm, sr) if len(pcm) else {}
+    return m.get("speech_rms_db", -180.0)
+
+
+def span(s):
+    a, _, b = s.partition("-")
+    return float(a), float(b)
+
+
+def cmd_splice(a):
+    """Replace a span of a take with a patch in the same voice: cuts snapped to quiet frames, a short crossfade,
+    the patch level-matched. Voicebox (arXiv 2306.15687) content editing, done as DSP."""
+    take, sr = read_pcm(a.take)
+    patch, _ = read_pcm(a.patch, sr)
+    t0, t1 = span(a.at)
+    c0, c1 = quiet_point(take, sr, t0), quiet_point(take, sr, t1)
+    if c1 <= c0:
+        die("span %s is empty after snapping" % a.at)
+    if a.patch_at:
+        p0, p1 = span(a.patch_at)
+        q0, q1 = quiet_point(patch, sr, p0), quiet_point(patch, sr, p1)
+    else:
+        q0, q1 = 0, len(patch)
+    piece = list(patch[q0:q1])
+    rest = take[:c0] + take[c1:]
+    gain = speech_rms(rest, sr) - speech_rms(array.array("h", [int(x) for x in piece]), sr)
+    if abs(gain) > 40:
+        gain = 0.0
+    g = 10 ** (gain / 20)
+    piece = [x * g for x in piece]
+    xf = max(2, int(sr * a.fade_ms / 1000))
+    left, right = [float(x) for x in take[:c0]], [float(x) for x in take[c1:]]
+    for k in range(min(xf, len(left), len(piece))):
+        w = k / xf
+        left[len(left) - 1 - k] *= w
+        piece[k] *= w
+    for k in range(min(xf, len(right), len(piece))):
+        w = k / xf
+        right[k] *= w
+        piece[len(piece) - 1 - k] *= w
+    out = array.array("h", [max(-32768, min(32767, int(round(x)))) for x in left + piece + right])
+    if sys.byteorder == "big":
+        out.byteswap()
+    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(a.out, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes(out.tobytes())
+    if sys.byteorder == "big":
+        out.byteswap()
+    n = max(1, sr // 100)
+    jumps = []
+    for s in (len(left), len(left) + len(piece)):
+        lo = db(math.sqrt(sum(x * x for x in out[max(0, s - n):s]) / n) / 32768) if s else -180
+        hi = db(math.sqrt(sum(x * x for x in out[s:s + n]) / n) / 32768) if s < len(out) else -180
+        jumps.append(0.0 if min(lo, hi) < -60 else round(abs(hi - lo), 1))  # a cut at a pause has no seam
+    after = speech_rms(array.array("h", [max(-32768, min(32767, int(x))) for x in piece]), sr)
+    level = round(after - speech_rms(rest, sr), 1)
+    print("%s: cut %.3f-%.3f s, patch %.3f-%.3f s, gain %+.1f dB, patch level %+.1f dB vs take, seam jumps %s dB" % (
+        a.out, c0 / sr, c1 / sr, q0 / sr, q1 / sr, gain, level, " / ".join(str(j) for j in jumps)))
+    bad = [j for j in jumps if j > T["jump_db"]]
+    if bad or abs(level) > 1.0:
+        print("CHECK listen at the seams; then run `vw.py line` and `vw.py measure` on %s" % a.out)
+        return 1
+    print("ok; run `vw.py line` and `vw.py measure` on %s, then listen" % a.out)
     return 0
 
 
@@ -772,8 +1091,40 @@ def main(argv=None):
     s.add_argument("--dest", required=True)
     s.add_argument("--short", action="store_true", help="for clips under about 3 s")
     s.set_defaults(fn=cmd_finish)
+    s = sp.add_parser("words", help="WER or CER of ASR transcripts against the script, and pace")
+    s.add_argument("clips", nargs="+")
+    s.add_argument("--text", nargs="+", required=True, help="lines, a text file, or a line list .json")
+    s.add_argument("--asr", help="transcripts.json: clip name -> transcript")
+    s.add_argument("--max", type=float, default=0.05, help="error cap for PASS (starter value)")
+    s.add_argument("--cer", action="store_true", help="characters instead of words")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(fn=cmd_words)
+    s = sp.add_parser("takes", help="gate and rank takes of each line, keep the best for a listen")
+    s.add_argument("bible")
+    s.add_argument("voice")
+    s.add_argument("takes", nargs="+")
+    s.add_argument("--text", nargs="+", default=[], help="lines, a text file, or a line list .json")
+    s.add_argument("--asr")
+    s.add_argument("--max", type=float, default=0.05)
+    s.add_argument("--band", type=float, default=0.2, help="pace band around the median without transcripts")
+    s.add_argument("--target-s", type=float, help="target length in seconds for every line")
+    s.add_argument("--targets", help="line list .json with per-line target_s")
+    s.add_argument("--tol", type=float, default=0.1)
+    s.add_argument("--keep", type=int, default=2)
+    s.add_argument("--no-sim", action="store_true", help="skip speaker similarity")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(fn=cmd_takes)
+    s = sp.add_parser("splice", help="patch a span of a take with a regenerated phrase")
+    s.add_argument("take")
+    s.add_argument("patch")
+    s.add_argument("--at", required=True, help="seconds in the take, start-end")
+    s.add_argument("--patch-at", help="seconds in the patch, start-end (default: all of it)")
+    s.add_argument("--fade-ms", type=float, default=10.0)
+    s.add_argument("--out", required=True)
+    s.set_defaults(fn=cmd_splice)
     s = sp.add_parser("review", help="join a batch into one review clip")
-    s.add_argument("files", nargs="+")
+    s.add_argument("files", nargs="*")
+    s.add_argument("--takes", help="a `takes --json` file: add its kept takes")
     s.add_argument("--out", required=True)
     s.set_defaults(fn=cmd_review)
     a = ap.parse_args(argv)

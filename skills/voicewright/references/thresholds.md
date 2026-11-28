@@ -51,12 +51,15 @@ Pitch and pace are not identity. Measure a dry line, never a mix.
 
 | check | value | basis |
 |---|---|---|
-| error cap (`--max`) | WER 0.05 | starter value, uncalibrated; Seed-TTS and E2 TTS report WER on read speech with large ASR models |
+| `words` error cap (`wer_warn`, `--max`) | WER or CER 0.15 | starter value, uncalibrated; the Ampixa open-tts-leaderboard harvest (2026-11-28) plan. Held-out check 2026-11-28, faster-whisper base, one SAPI line: clean 0.000, tail cut at 2.2 s 0.364 |
+| `takes` error cap (`--max`) | WER 0.05 | starter value, uncalibrated; Seed-TTS and E2 TTS report WER on read speech with large ASR models |
+| wrong language (`wrong_lang_prob`) | whisper detects another language than `--lang` at 0.5 or more: WRONGLANG | starter value, uncalibrated; idea from the Ampixa hindi-leak-detector harvest |
+| abstain (`asr_min_s`, `asr_min_logprob`) | clip under 1.0 s, or whisper mean log-prob under -1.0: UNSCORED | 1 s from the hindi-leak plan; -1.0 is whisper's own default log-prob cut |
 | pace band (`--band`) | 20% from the line's median chars per voiced second | starter value, uncalibrated; only used without transcripts, needs 3 or more takes |
 | length fit (`--tol`) | 10% of the target | starter value from one read-only lab run on 16 IndexTTS takes |
 | splice seam | 6 dB jump, patch level within 1 dB | the phrase-jump value; arithmetic |
 
-WER depends on the ASR model and its text normalising, so compare caps only within one ASR. Short lines swing hard: one wrong word in a four-word line is 0.25. A skipped or repeated word moves pace, so a pace outlier means listen. Calibrate both on lab takes with known faults before trusting a drop. Ranking takes on similarity alone pulls other scores down (Llasa, arXiv 2502.04128), so gates come first and a person picks.
+`words` normalises both sides the same way: lower case, no punctuation, whole numbers to words, a few abbreviations (Mr, Dr, St). CJK text scores per character. Never a verdict: WRONGLANG says what language whisper heard, not the accent; fine accent stays a native listener's call (references/design.md). WER depends on the ASR model and its text normalising, so compare caps only within one ASR. Short lines swing hard: one wrong word in a four-word line is 0.25. A skipped or repeated word moves pace, so a pace outlier means listen. Calibrate both on lab takes with known faults before trusting a drop. Ranking takes on similarity alone pulls other scores down (Llasa, arXiv 2502.04128), so gates come first and a person picks.
 
 ## Published scores
 

@@ -1,5 +1,9 @@
 # Changelog: voicewright
 
+## 0.3.0 (released 2026-11-28)
+
+`words --transcribe` runs faster-whisper itself (optional dependency, lazy import, `--model small`, `setup --asr`); `--asr transcripts.json` still works and may hold dicts with language and log-prob. Both sides are normalised (numbers and a few abbreviations spelled out); CJK text scores CER automatically. Each row lists skipped, inserted, repeated and substituted words. New statuses: WRONGLANG (`--lang` given, whisper hears another language at probability 0.5 or more) and UNSCORED (under 1 s, or mean log-prob under -1.0). The default `words` cap is now `wer_warn` 0.15 (was 0.05; `takes` keeps 0.05). generate.md runs the command instead of a hand diff. engines.md lists sanoTTS under real time. Because: technique harvest 2026-11-28 of Ampixa open-tts-leaderboard (Apache-2.0, ideas and settings), Ampixa hindi-leak-detector (no licence, ideas only, nothing copied) and Ampixa sanoTTS (measured pip 0.5.8). Held out: a clean SAPI line gave WER 0.000 PASS, the same line cut at 2.2 s WER 0.364 CHECK with "every night at nine" skipped (faster-whisper base, CPU, 3.4 s for both).
+
 ## 0.2.1 (released 2026-11-28)
 
 RESEARCH.md: two methods held for later, clause-segmented streaming TTS for a live voice and per-articulator lip sync (pointer to threewright). Because: technique harvest of blender-game-skills (MIT), note verdicts; no route changes.

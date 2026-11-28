@@ -16,6 +16,10 @@ Failing, read by hand: stock-default did the job but saved to `bibles/voices.jso
 
 Not covered: real listening, second platform (untested elsewhere for the action cases; CI runs unit tests on three systems). Results stay outside the repo in the lab folder.
 
+## words --transcribe, 2026-11-28
+
+Unit tests in `tests/test_words_asr.py` inject a fake transcriber: identical text PASS, dropped tail CHECK with the skipped words, a repeated and an inserted word, WRONGLANG (es at 0.9 against `--lang en`), UNSCORED for a short clip and for low log-prob, number and CJK normalising, the missing-dependency message (skipped when faster-whisper is installed). Suite 31 to 38 tests, all pass. Live run, faster-whisper base on CPU, one Windows SAPI line and the same line cut at 2.2 s: PASS 0.000 and CHECK 0.364 (skipped: every night at nine), exit 1.
+
 ## Fixtures
 
 `make_fixture.py` needs `VW_EVAL_AUDIO`: a folder of invented-voice clips, kept out of the repo until cleared. Mark's copy is `voicewright-lab/fixture_src`. It holds nine distinct voices (`captain dwarf kid maid merchant soldier villain wizard queen`, all under 0.55 pairwise), `captain_dup` (a clone of captain, 0.806), `other_voice_line` (planted drift, 0.259) and `lines/` (dwarf clones, the flagged 0.350 line removed).

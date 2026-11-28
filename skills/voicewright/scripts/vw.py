@@ -16,7 +16,7 @@ import urllib.request
 import wave
 from pathlib import Path
 
-VERSION = "0.2.1"
+VERSION = "0.3.0"
 SCHEMA = 1
 MODEL_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_CAM++.onnx"
 MODEL_NAME = "wespeaker_en_voxceleb_CAM++.onnx"
@@ -36,6 +36,10 @@ T = {
     "tail_s": 0.5,
     "sibilance_db": 0.0,    # 5-9 kHz against 1-4 kHz in the loudest frames
     "tone_db": 8.0,
+    "wer_warn": 0.15,       # words: WER or CER over this is CHECK; starter value, uncalibrated
+    "wrong_lang_prob": 0.5,  # words: another detected language at this probability is WRONGLANG
+    "asr_min_s": 1.0,       # words: shorter clips are UNSCORED
+    "asr_min_logprob": -1.0,  # words: whisper mean log-prob under this is UNSCORED (its own default cut)
 }
 
 # Loudness per destination. Whole-mix targets are marked: they do not apply to a line on its own.
@@ -658,6 +662,9 @@ def cmd_line(a):
 
 
 def cmd_setup(a):
+    if getattr(a, "asr", None):
+        make_transcriber(a.asr)
+        print("faster-whisper model %s ready" % a.asr)
     p = model_path()
     if p.is_file():
         print("speaker model present: %s" % p)
@@ -736,11 +743,42 @@ def cmd_review(a):
 
 
 # ---- words, takes, splice
+# Harvest 2026-11-28: built-in ASR, normalising, CJK CER, word lists, WRONGLANG and UNSCORED in `words` follow
+# Ampixa open-tts-leaderboard (Apache-2.0; ideas and settings) and Ampixa hindi-leak-detector (no licence; ideas only).
+
+ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
+ABBR = {"mr": "mister", "mrs": "missus", "ms": "miz", "dr": "doctor", "st": "saint", "vs": "versus", "etc": "etcetera"}
+
+
+def say_number(n):
+    """0 to 999999 as words; larger numbers stay digits."""
+    if n < 20:
+        return [ONES[n]]
+    if n < 100:
+        return [TENS[n // 10]] + ([ONES[n % 10]] if n % 10 else [])
+    if n < 1000:
+        return [ONES[n // 100], "hundred"] + (say_number(n % 100) if n % 100 else [])
+    if n < 1000000:
+        return say_number(n // 1000) + ["thousand"] + (say_number(n % 1000) if n % 1000 else [])
+    return [str(n)]
+
+
+def is_cjk(text):
+    return any("぀" <= c <= "ヿ" or "㐀" <= c <= "鿿" or "가" <= c <= "힯" for c in text or "")
+
 
 def norm_words(s):
-    """Lower case, no punctuation, apostrophes dropped. Seed-TTS (arXiv 2406.02430) scores WER on normalised text."""
+    """Lower case, no punctuation, apostrophes dropped, whole numbers and a few abbreviations spelled out.
+    Seed-TTS (arXiv 2406.02430) scores WER on normalised text; both sides go through this."""
     s = "".join(c if c.isalnum() or c.isspace() else ("" if c in "'’" else " ") for c in s.lower())
-    return s.split()
+    out = []
+    for w in s.split():
+        if w.isdigit() and w.isascii():
+            out += say_number(int(w))
+        else:
+            out.append(ABBR.get(w, w))
+    return out
 
 
 def edit_counts(ref, hyp):
@@ -813,13 +851,6 @@ def line_for(path, i, by_id, order):
     return order[i] if i < len(order) else {}
 
 
-def load_asr(path):
-    if not path:
-        return {}
-    d = json.loads(Path(path).read_text(encoding="utf-8"))
-    return {Path(k).stem: v for k, v in d.items()}
-
-
 def voiced_seconds(pcm, sr):
     """Seconds of 50 ms frames within 30 dB of the loudest one, as measure_level counts speech."""
     dbs = [db(f) for f in frame_rms(pcm, sr)]
@@ -827,9 +858,54 @@ def voiced_seconds(pcm, sr):
     return sum(1 for d in dbs if d > top - 30) * 0.05
 
 
-def word_row(path, line, asr, cap, chars):
+def load_asr(path):
+    if not path:
+        return {}
+    d = json.loads(Path(path).read_text(encoding="utf-8"))
+    return {Path(k).stem: v for k, v in d.items()}
+
+
+def make_transcriber(model, lang=None):
+    """faster-whisper on CPU, int8. Optional: imported only here. Returns path -> {text, language, ...}.
+    Tests replace this function, so no model is downloaded."""
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError:
+        die("--transcribe needs faster-whisper: pip install faster-whisper (then `vw.py setup --asr`)")
+    m = WhisperModel(model, device="cpu", compute_type="int8")
+
+    def run(path):
+        import numpy  # faster-whisper depends on it; our own 16 kHz read avoids PyAV version mismatches
+        pcm, _ = read_pcm(path, 16000)
+        segs, info = m.transcribe(numpy.asarray(pcm, dtype=numpy.float32) / 32768.0, beam_size=5)
+        segs = list(segs)
+        lp = [s.avg_logprob for s in segs]
+        return {"text": " ".join(s.text.strip() for s in segs), "language": info.language,
+                "language_probability": round(float(info.language_probability), 3),
+                "avg_logprob": round(sum(lp) / len(lp), 3) if lp else None}
+    return run
+
+
+def word_lists(ref, hyp):
+    """Skipped, inserted and repeated words, and substitutions, from a difflib alignment."""
+    import difflib
+    out = {"skipped": [], "inserted": [], "repeated": [], "substituted": []}
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, ref, hyp, autojunk=False).get_opcodes():
+        if op == "delete":
+            out["skipped"] += ref[i1:i2]
+        elif op == "replace":
+            out["substituted"].append("%s>%s" % (" ".join(ref[i1:i2]), " ".join(hyp[j1:j2])))
+        elif op == "insert":
+            for j in range(j1, j2):
+                w = hyp[j]
+                near = hyp[max(0, j - 2):j] + hyp[j + 1:j + 3] + ref[max(0, i1 - 1):i1 + 1]
+                out["repeated" if w in near else "inserted"].append(w)
+    return out
+
+
+def word_row(path, line, asr, cap, chars, lang=None):
     """One clip against its script line. VALL-E (arXiv 2301.02111) names skipped and repeated words as the
-    sampling fault; the counts say which."""
+    sampling fault; the counts and lists say which."""
     pcm, sr = read_pcm(path)
     text = line.get("text", "")
     words = len(norm_words(text))
@@ -842,9 +918,25 @@ def word_row(path, line, asr, cap, chars):
     if hyp is None:
         row["status"] = "NO-ASR"
         return row
+    info = hyp if isinstance(hyp, dict) else {"text": hyp}
+    hyp = info.get("text", "")
+    chars = chars or is_cjk(text)
     rate, s, dl, i = error_rate(text, hyp, chars)
-    row.update({"cer" if chars else "wer": round(rate, 3), "sub": s, "del": dl, "ins": i,
-                "status": "PASS" if rate <= cap else "CHECK"})
+    row.update({"cer" if chars else "wer": round(rate, 3), "sub": s, "del": dl, "ins": i, "transcript": hyp})
+    r, h = norm_words(text), norm_words(hyp)
+    if chars:
+        r, h = list("".join(r)), list("".join(h))
+    row.update(word_lists(r, h))
+    det, prob = info.get("language"), info.get("language_probability")
+    if det:
+        row.update({"language": det, "language_probability": prob})
+    alp = info.get("avg_logprob")
+    if lang and det and det != lang and (prob or 0) >= T["wrong_lang_prob"]:
+        row["status"] = "WRONGLANG"
+    elif not text or secs < T["asr_min_s"] or (alp is not None and alp < T["asr_min_logprob"]):
+        row["status"] = "UNSCORED"
+    else:
+        row["status"] = "PASS" if rate <= cap else "CHECK"
     return row
 
 
@@ -852,15 +944,24 @@ def cmd_words(a):
     """Intelligibility: an ASR transcript against the script, per clip. Without transcripts, pace only."""
     by_id, order = load_lines(a.text)
     asr = load_asr(a.asr)
+    tr = make_transcriber(a.model, a.lang) if a.transcribe and not a.asr else None
+    cap = T["wer_warn"] if a.max is None else a.max
     bad = 0
     for i, p in enumerate(a.clips):
-        r = word_row(p, line_for(p, i, by_id, order), asr, a.max, a.cer)
-        bad += r["status"] == "CHECK"
+        if tr:
+            asr[Path(p).stem] = tr(p)
+        r = word_row(p, line_for(p, i, by_id, order), asr, cap, a.cer, a.lang)
+        bad += r["status"] in ("CHECK", "WRONGLANG")
         if a.json:
-            print(json.dumps(r))
+            print(json.dumps(r, ensure_ascii=False))
         else:
-            k = "cer" if a.cer else "wer"
+            k = "cer" if "cer" in r else "wer"
             err = ("%s %.3f sub %d del %d ins %d" % (k, r[k], r["sub"], r["del"], r["ins"])) if k in r else "no transcript"
+            for n in ("skipped", "repeated", "inserted"):
+                if r.get(n):
+                    err += " %s: %s" % (n, " ".join(r[n]))
+            if r.get("language"):
+                err += " lang %s %.2f" % (r["language"], r["language_probability"] or 0)
             print("%s %s  %s s/word %s  %s" % (r["status"], p, err, r["s_per_word"], "cps %s" % r["chars_per_voiced_s"]))
     return 1 if bad else 0
 
@@ -1048,6 +1149,7 @@ def main(argv=None):
     ap.add_argument("--version", action="version", version=VERSION)
     sp = ap.add_subparsers(dest="cmd", required=True)
     s = sp.add_parser("setup", help="download the speaker model")
+    s.add_argument("--asr", nargs="?", const="small", help="also fetch a faster-whisper model (default small)")
     s.set_defaults(fn=cmd_setup)
     s = sp.add_parser("init", help="new bible")
     s.add_argument("path")
@@ -1095,8 +1197,11 @@ def main(argv=None):
     s.add_argument("clips", nargs="+")
     s.add_argument("--text", nargs="+", required=True, help="lines, a text file, or a line list .json")
     s.add_argument("--asr", help="transcripts.json: clip name -> transcript")
-    s.add_argument("--max", type=float, default=0.05, help="error cap for PASS (starter value)")
-    s.add_argument("--cer", action="store_true", help="characters instead of words")
+    s.add_argument("--max", type=float, help="error cap for PASS (default wer_warn 0.15, starter value)")
+    s.add_argument("--cer", action="store_true", help="characters instead of words (automatic for CJK text)")
+    s.add_argument("--transcribe", action="store_true", help="transcribe with faster-whisper (optional dependency)")
+    s.add_argument("--model", default="small", help="faster-whisper model: tiny, base, small, ...")
+    s.add_argument("--lang", help="expected language code, e.g. en; another detected language is WRONGLANG")
     s.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_words)
     s = sp.add_parser("takes", help="gate and rank takes of each line, keep the best for a listen")

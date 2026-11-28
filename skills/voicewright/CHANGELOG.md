@@ -1,5 +1,9 @@
 # Changelog: voicewright
 
+## 0.2.1 (released 2026-11-28)
+
+RESEARCH.md: two methods held for later, clause-segmented streaming TTS for a live voice and per-articulator lip sync (pointer to threewright). Because: technique harvest of blender-game-skills (MIT), note verdicts; no route changes.
+
 ## 0.2.0 (released 2026-11-27)
 
 Three new commands from a paper harvest. `words`: WER or CER per clip against the script from a transcripts.json any ASR wrote, with substitutions, deletions and insertions, seconds per word, PASS or CHECK (Seed-TTS arXiv 2406.02430, VALL-E 2301.02111). `takes`: groups takes by `<voice>_<id>_t<take>`, drops hard measure faults, takes over the error cap or (without transcripts) pace outliers, and takes off a target length (`--target-s`, `--targets`), then ranks the rest by speaker similarity and keeps two; its JSON feeds `review --takes` (Llasa 2502.04128, IndexTTS2 2506.21619, E2 TTS 2406.18009, F5-TTS 2410.06885). `splice`: patches a span of a take at quiet frames with a crossfade and level match, and reports seam jumps (Voicebox 2306.15687). Because: nothing caught skipped or repeated words, ranked takes or fixed one phrase. Caps are starter values in thresholds.md; a person still picks.

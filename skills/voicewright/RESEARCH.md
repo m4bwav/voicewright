@@ -2,6 +2,11 @@
 
 Current understanding lives in `references/`; sources in the repository's `ai-docs/research/2026-11-04-*.md`.
 
+## Methods held for later (2026-11-28)
+
+- Live voice (a real-time NPC or agent, not the offline line list): segment streaming text into stable clauses: hold final punctuation until whitespace follows, skip common abbreviations, cut at the next space past a cap (about 180 chars, 96 for the first clause to cut time to first audio), after a pause release only a complete comma or dash phrase; normalise numbers and symbols to words; synthesise clause N+1 while N plays in a bounded, strictly ordered queue. No latency numbers published. [blender-game-skills voice agent by Majid Manzarpour, MIT, read 2026-11-28]
+- Lip sync from voicewright's clips: per-articulator visemes (jaw, lips, tongue, contacts each a critically damped spring, hard bilabial closure on p, b, m, a dominance-aware union so shapes stay in rig range) from phoneme timings, plus a check that the rig has the morph targets. Method lives with threewright; voicewright supplies clips and timings. [same author, MIT]
+
 ## Open questions
 
 - Do denoisers hurt TTS output? No direct test found. Run one.

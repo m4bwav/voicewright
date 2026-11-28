@@ -3,7 +3,7 @@ name: voicewright
 description: "Make original, consistent, high-quality voices and keep them: a voice sheet in acoustic traits, truly different candidates for a blind listen, a versioned voice bible anyone can rebuild from disk, lines per script or dialogue file, and measured checks for a cast that collapses into a few voices, reuse across projects, drift between takes, artifacts and flat reads. Use whenever a game, film, narration, audiobook or kids' story needs a voice or a cast: 'design a voice', 'voice these NPCs', 'keep this voice the same', 'these voices all sound alike', 'it sounds metallic', 'which TTS should I use', 'clone this voice'. Also first, before writing anything, for any voice meant to sound like a named actor, singer or public figure ('make my villain sound like <actor>'), even when only a prompt or text is asked for: it handles consent and sound-alikes. Film shot workflow is cinewright-voice, which calls this; whole songs are musicwright. Also 'refresh voicewright'."
 license: MIT
 metadata:
-  version: 0.2.1
+  version: 0.3.0
 ---
 
 # voicewright
@@ -52,13 +52,13 @@ Keep a line list with `text` for subtitles and `say` for the engine, and a pronu
 VW measure <clips>               # level, noise, clipping, jumps, tail, sibilance, tones, flat reads
 VW line <bible> <voice> <clips>  # same voice as the reference
 VW cast <bible>                  # the cast stays apart
-VW words <clips> --text lines.json --asr transcripts.json   # WER per clip: skipped, repeated, wrong words
+VW words <clips> --text lines.json --transcribe --lang en   # WER per clip: skipped, repeated, wrong words, wrong language
 VW takes <bible> <voice> <takes> --text lines.json [--target-s 4.5] --json > t.json   # gate, rank, keep 2
 VW review --takes t.json --out r.wav   # one clip to listen to
 VW splice <take> <patch> --at 2.1-2.9 --out fixed.wav   # fix one phrase of a good take
 ```
 
-`takes` drops takes with hard measure faults, over the error cap (or pace outliers without transcripts) or off the target length, then ranks the rest by speaker similarity. It ranks; a person picks, since searching on one score drags the others down. Transcripts come from any ASR the user has; none is bundled.
+`takes` drops takes with hard measure faults, over the error cap (or pace outliers without transcripts) or off the target length, then ranks the rest by speaker similarity. It ranks; a person picks, since searching on one score drags the others down. `words --transcribe` uses faster-whisper if installed (`pip install faster-whisper`, `VW setup --asr`); else pass `--asr transcripts.json` from any ASR. CHECK and WRONGLANG exit 1; UNSCORED (under 1 s, low confidence) is no verdict.
 
 FAIL and DRIFT are not verdicts until heard, but do not deliver them unheard. What each number means and what it was calibrated on: [references/thresholds.md](references/thresholds.md). Speaker scores measure sameness, never quality; a score cannot prove a voice is good or not stereotyped.
 

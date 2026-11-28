@@ -47,6 +47,17 @@ Two recordings of the same words need aligning before a frame-by-frame score; dy
 
 Pitch and pace are not identity. Measure a dry line, never a mix.
 
+## Words and takes (`words`, `takes`, `splice`)
+
+| check | value | basis |
+|---|---|---|
+| error cap (`--max`) | WER 0.05 | starter value, uncalibrated; Seed-TTS and E2 TTS report WER on read speech with large ASR models |
+| pace band (`--band`) | 20% from the line's median chars per voiced second | starter value, uncalibrated; only used without transcripts, needs 3 or more takes |
+| length fit (`--tol`) | 10% of the target | starter value from one read-only lab run on 16 IndexTTS takes |
+| splice seam | 6 dB jump, patch level within 1 dB | the phrase-jump value; arithmetic |
+
+WER depends on the ASR model and its text normalising, so compare caps only within one ASR. Short lines swing hard: one wrong word in a four-word line is 0.25. A skipped or repeated word moves pace, so a pace outlier means listen. Calibrate both on lab takes with known faults before trusting a drop. Ranking takes on similarity alone pulls other scores down (Llasa, arXiv 2502.04128), so gates come first and a person picks.
+
 ## Published scores
 
 MOS is opinion of quality, CMOS a head-to-head with another system or a recording, SMOS similarity to a reference. Compare them only within one test. A high MOS says nothing about identity, and MCD and SDR need a recording of the same words, so they cannot score a new line.

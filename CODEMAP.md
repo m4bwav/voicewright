@@ -4,7 +4,7 @@
 |---|---|
 | `skills/voicewright/SKILL.md` | the workflow |
 | `skills/voicewright/references/` | engines, design, bible, generate, thresholds, finish, rights |
-| `skills/voicewright/scripts/vw.py` | CLI: setup, init, add, validate, migrate, card, measure, cast, library, line, finish, review |
+| `skills/voicewright/scripts/vw.py` | CLI: setup, init, add, validate, migrate, card, measure, cast, library, line, words, takes, splice, finish, review |
 | `skills/voicewright/scripts/engines/` | batch runners: VoxCPM2, Qwen3-TTS, Chatterbox |
 | `skills/voicewright/evals/` | eval cases and fixtures |
 | `tests/` | offline unit tests |

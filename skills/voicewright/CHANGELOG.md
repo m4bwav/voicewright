@@ -1,5 +1,9 @@
 # Changelog: voicewright
 
+## 0.2.0 (released 2026-11-27)
+
+Three new commands from a paper harvest. `words`: WER or CER per clip against the script from a transcripts.json any ASR wrote, with substitutions, deletions and insertions, seconds per word, PASS or CHECK (Seed-TTS arXiv 2406.02430, VALL-E 2301.02111). `takes`: groups takes by `<voice>_<id>_t<take>`, drops hard measure faults, takes over the error cap or (without transcripts) pace outliers, and takes off a target length (`--target-s`, `--targets`), then ranks the rest by speaker similarity and keeps two; its JSON feeds `review --takes` (Llasa 2502.04128, IndexTTS2 2506.21619, E2 TTS 2406.18009, F5-TTS 2410.06885). `splice`: patches a span of a take at quiet frames with a crossfade and level match, and reports seam jumps (Voicebox 2306.15687). Because: nothing caught skipped or repeated words, ranked takes or fixed one phrase. Caps are starter values in thresholds.md; a person still picks.
+
 ## 0.1.11 (released 2026-11-20)
 
 `voxmel_run.py` defaults to 8 steps, not 4; a job's `steps` still overrides. The docstring and engines.md now say what a step is: a guided Euler step on the GRPO model, not a distilled student (arXiv:2611.20254), so few steps can run away. Because: a 2026-11-20 GPU test, 3 voices x 10 lines, same seeds, at 4 / 8 / 32 steps gave WER 38.0% / 2.6% / 1.0% (at 4 steps mostly one runaway stutter clip, 3.9% without it), speaker similarity 0.874 / 0.893 / 0.896 and RTF 1.09 / 1.22 / 2.05. 8 steps buys nearly all of 32's accuracy for 12% more time than 4.

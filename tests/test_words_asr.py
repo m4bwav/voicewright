@@ -1,3 +1,5 @@
+# Harvest provenance (2026-11-28): ampixa-open-tts-lb https://github.com/Ampixa/open-tts-leaderboard (Apache-2.0, ideas and settings);
+# ampixa-hindi-leak https://github.com/Ampixa/hindi-leak-detector (no licence, ideas only, nothing copied). Used by `words`.
 """words --transcribe with a fake transcriber: no model download.
 Harvest 2026-11-28: Ampixa open-tts-leaderboard (Apache-2.0, ideas and settings); Ampixa hindi-leak-detector (ideas only)."""
 import json

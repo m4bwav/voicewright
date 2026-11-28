@@ -2,6 +2,8 @@
 """voicewright: voice bible, measurements and checks. Standard library for the bible and level checks; numpy adds
 pitch and spectrum; numpy + onnxruntime + a 27 MB speaker model add identity checks. Every number is a heuristic
 calibrated as stated in references/thresholds.md; a person's ear is the final test."""
+# Harvest provenance (2026-11-28): ampixa-open-tts-lb https://github.com/Ampixa/open-tts-leaderboard (Apache-2.0, ideas and settings);
+# ampixa-hindi-leak https://github.com/Ampixa/hindi-leak-detector (no licence, ideas only, nothing copied). Used by `words`.
 import argparse
 import array
 import hashlib

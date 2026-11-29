@@ -4,6 +4,20 @@ Procedural lessons for SKILL.md. Trigger and Hypothesis are required. Format: MA
 
 ## Active
 
+### L-006 · 2026-11-29 · `respell-short-names`: "Abi" was read as "Obi"
+- Trigger: Qwen3 VoiceDesign read "Happy birthday, Abi!" with a long O; the user heard it and asked for a short a
+- Hypothesis: short or rare names have no fixed reading, so the model guesses the vowel
+- Rule: for names, write the line as it should sound ("Abby", "Ab-ee") in the TTS text only; keep the true spelling on screen; ask the listener to check the name first
+- Scope: skill
+- Status: new · helpful 0 · harmful 0 · last_confirmed 2026-11-29
+
+### L-005 · 2026-11-29 · `engine-venvs-on-d-ai`: engine Pythons live in D:/AI/voice-engines
+- Trigger: qwen_tts was missing from system Python and D:/ComfyUI/.venv; four calls to find it
+- Hypothesis: each engine has its own venv, not named in the skill
+- Rule: on Mark's PC run engines with D:/AI/voice-engines/<engine>/.venv/Scripts/python.exe and HF_HOME=D:/AI/voice-engines/hf (qwen3, chatterbox, index-tts, voxcpm, Ming-3.0-tts); qwen3 --device cuda: 4 s line in 6-29 s
+- Scope: environment
+- Status: new · helpful 0 · harmful 0 · last_confirmed 2026-11-29
+
 ### L-004 · 2026-11-20 · `voxmel-4-steps-runaway`: 4 steps let a clip run away
 - Trigger: 30 VoxMel lines at 4 / 8 / 32 steps, same seeds: WER 38.0% / 2.6% / 1.0%; at 4 steps one clip became a long stutter
 - Hypothesis: the steps are guided Euler steps on the GRPO model, not a distilled few-step student (arXiv:2611.20254), so 4 is under-sampled

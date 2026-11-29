@@ -4,6 +4,27 @@ Procedural lessons for SKILL.md. Trigger and Hypothesis are required. Format: MA
 
 ## Active
 
+### L-009 · 2026-11-27 · `loudness-soft-limit`: peak scaling left clips 8 dB quiet
+- Trigger: voice-library candidate pages, level-matched by peak scaling; some clips stayed up to 8 dB quieter than the rest
+- Hypothesis: one transient sets the peak, so scaling to a common peak leaves the body of a spiky clip quiet
+- Rule: match loudness (RMS or LUFS) and catch peaks with a tanh soft limiter, not peak scaling, before putting clips side by side
+- Scope: skill
+- Status: new · helpful 0 · harmful 0 · last_confirmed 2026-11-27
+
+### L-008 · 2026-11-27 · `library-check-per-clip`: several clips at once gave a false FAIL
+- Trigger: `VW library` with several clips reported 0.567 vs zann_narrator; each clip alone scored at most 0.408
+- Hypothesis: the pooled clips form one blended embedding that matches neither speaker
+- Rule: run `VW library --against voices.json` one clip at a time before re-rolling a candidate
+- Scope: skill
+- Status: new · helpful 0 · harmful 0 · last_confirmed 2026-11-27
+
+### L-007 · 2026-11-27 · `voxcpm2-ignores-cuda-hide`: VoxCPM2 ran on the GPU anyway
+- Trigger: VoxCPM2 on Windows with CUDA_VISIBLE_DEVICES="" still picked cuda
+- Hypothesis: the env var is read after torch has seen the devices, or an empty string is not treated as "none" on Windows
+- Rule: for a CPU run, hide CUDA from torch in a wrapper before import (voice-library tools/cpu_run.py), not with CUDA_VISIBLE_DEVICES=""
+- Scope: environment
+- Status: new · helpful 0 · harmful 0 · last_confirmed 2026-11-27
+
 ### L-006 · 2026-11-29 · `respell-short-names`: "Abi" was read as "Obi"
 - Trigger: Qwen3 VoiceDesign read "Happy birthday, Abi!" with a long O; the user heard it and asked for a short a
 - Hypothesis: short or rare names have no fixed reading, so the model guesses the vowel

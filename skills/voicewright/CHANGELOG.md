@@ -1,5 +1,9 @@
 # Changelog: voicewright
 
+## 0.4.0 (released 2026-12-03)
+
+New optional runner `engines/kitten_run.py`: CPU-only drafts on KittenTTS 2 nano (int8) or pico (`--model pico`, int4), preset voices, no cloning, resumable jobs.json like the other runners. engines.md gains a "CPU draft, no GPU" row. Because: voicewright named Kokoro for fast presets but had no runner and no route without a GPU. Technique harvest 2026-12-03 of KittenML/KittenTTS (Apache-2.0 code and weights; runner written fresh). Measured on a 24-thread CPU against Kokoro int8 ONNX, faster-whisper small.en: two tuning lines RTF nano 0.0445, pico 0.0284, Kokoro 0.1329, WER 0.0769 for all three; held out line RTF nano 0.0387, Kokoro 0.1292, WER 0.1667 for both (number written as digits). Download nano 29 MB, pico 13 MB, Kokoro 121 MB. Not listened to yet.
+
 ## 0.3.0 (released 2026-11-28)
 
 `words --transcribe` runs faster-whisper itself (optional dependency, lazy import, `--model small`, `setup --asr`); `--asr transcripts.json` still works and may hold dicts with language and log-prob. Both sides are normalised (numbers and a few abbreviations spelled out); CJK text scores CER automatically. Each row lists skipped, inserted, repeated and substituted words. New statuses: WRONGLANG (`--lang` given, whisper hears another language at probability 0.5 or more) and UNSCORED (under 1 s, or mean log-prob under -1.0). The default `words` cap is now `wer_warn` 0.15 (was 0.05; `takes` keeps 0.05). generate.md runs the command instead of a hand diff. engines.md lists sanoTTS under real time. Because: technique harvest 2026-11-28 of Ampixa open-tts-leaderboard (Apache-2.0, ideas and settings), Ampixa hindi-leak-detector (no licence, ideas only, nothing copied) and Ampixa sanoTTS (measured pip 0.5.8). Held out: a clean SAPI line gave WER 0.000 PASS, the same line cut at 2.2 s WER 0.364 CHECK with "every night at nine" skipped (faster-whisper base, CPU, 3.4 s for both).

@@ -9,6 +9,8 @@ Current understanding lives in `references/`; sources in the repository's `ai-do
 
 ## Open questions
 
+- 2026-12-03 harvest alla-podcast (awesome-llm-apps ai_news_and_podcast_agents / Beifong, Apache-2.0): news-to-podcast pipelines voice an LLM two-host script per line; Beifong's script prompt lets the model add facts beyond its sources, so its 'trusted sources' podcast is not grounded. If voicewright ever voices a news or report script, take the script from an everscout report and keep each line tied to a cited source; voicewright voices it, it does not write it.
+
 - Do denoisers hurt TTS output? No direct test found. Run one.
 - Do trait prompts beat label prompts by ear? Blind test pending.
 - Which local engine wins by ear? Bake-off limited to what is installed until more are approved.

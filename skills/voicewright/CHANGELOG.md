@@ -1,5 +1,9 @@
 # Changelog: voicewright
 
+## 0.5.1 (released 2026-12-05)
+
+Fixes in `vw.py say`. `--check` printed the input; it now prints the spoken output, then the notation found in the input, each overlap where two rules claim the same span (for example range '10-20' and number+unit '20 ms'), and what is left after the rewrite. A ratio like "1:10" no longer stays as a clock time: a:b is a time only when it is a valid h:mm with a cue (a word like "at" before it, am/pm or o'clock after it, or a leading zero) and no ratio word (ratio, scale, mix, aspect, odds, dilution) just before; everything else reads "1 to 10". Units agree with the number: singular only for exactly 1 (1, 1.0, 1.00), already spelled-out unit words are fixed both ways ("1 micrometers" to "1 micrometer", "0.2 micrometer" to "0.2 micrometers") with no double plurals; "1 mph" reads "1 mile per hour", "kgs" is a unit. Because: the held-out miss in 0.5.0 and review of the say output. Measured: 3 new tests, full suite green.
+
 ## 0.5.0 (released 2026-12-05)
 
 New `vw.py say`: turns technical notation into speakable words for the engine's `say` field (big-O, ratios, multipliers and dimensions, about 60 units, ranges, versions, comparison signs, arrows, powers, percent, degrees), fills empty `say` fields in a line list, and `--check` lists notation left. New module `speakable.py`. Because: generate.md asked for hand-written `say` with no tool. Technique harvest 2026-12-05 of Aaryan1524/Visualize studio-voice.mjs (MIT; idea only, rules written fresh). Measured by output-text rules (no notation left): tuning set before 1/25, after 25/25; held out 13 strings before 1/13, after 12/13 (the miss: "1:10" kept as a clock time).

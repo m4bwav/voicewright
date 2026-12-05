@@ -18,7 +18,7 @@ import urllib.request
 import wave
 from pathlib import Path
 
-VERSION = "0.5.0"
+VERSION = "0.5.1"
 SCHEMA = 1
 MODEL_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_CAM++.onnx"
 MODEL_NAME = "wespeaker_en_voxceleb_CAM++.onnx"
@@ -962,12 +962,21 @@ def cmd_say(a):
         print("%d lines, %d with notation left" % (len(rows), bad))
         return 1 if (a.check and bad) else 0
     text = " ".join(a.text)
-    out = text if a.check else speakable(text)
-    left = leftovers(out)
+    out = speakable(text)
     print(out)
+    if a.check:
+        from speakable import overlaps
+        found = leftovers(text)
+        print("notation in input: " + (" | ".join(found) if found else "none"))
+        for r1, f1, r2, f2 in overlaps(text):
+            print("overlap: %s '%s' and %s '%s'" % (r1, f1, r2, f2))
+        after = leftovers(out)
+        print("left after say: " + (" | ".join(after) if after else "none"))
+        return 1 if found else 0
+    left = leftovers(out)
     if left:
         print("notation left: " + " ".join(left), file=sys.stderr)
-    return 1 if (a.check and left) else 0
+    return 0
 
 
 def cmd_words(a):

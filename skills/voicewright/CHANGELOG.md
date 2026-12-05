@@ -1,5 +1,9 @@
 # Changelog: voicewright
 
+## 0.5.2 (released 2026-12-05)
+
+- The size budget counts only what an agent reads. The installed-folder KB row is now "readable markdown in skills/, KB" (.md and .txt under skills/, evals and fixtures excluded; green 75, yellow 125, 60 KB today). Raw installed size, tracked repository size and the largest file under skills/ are info rows: printed, never yellow, red only past an accident ceiling (installed 5 MB, repository 20 MB, any file under skills/ 1 MB). No skill content changed.
+
 ## 0.5.1 (released 2026-12-05)
 
 Fixes in `vw.py say`. `--check` printed the input; it now prints the spoken output, then the notation found in the input, each overlap where two rules claim the same span (for example range '10-20' and number+unit '20 ms'), and what is left after the rewrite. A ratio like "1:10" no longer stays as a clock time: a:b is a time only when it is a valid h:mm with a cue (a word like "at" before it, am/pm or o'clock after it, or a leading zero) and no ratio word (ratio, scale, mix, aspect, odds, dilution) just before; everything else reads "1 to 10". Units agree with the number: singular only for exactly 1 (1, 1.0, 1.00), already spelled-out unit words are fixed both ways ("1 micrometers" to "1 micrometer", "0.2 micrometer" to "0.2 micrometers") with no double plurals; "1 mph" reads "1 mile per hour", "kgs" is a unit. Because: the held-out miss in 0.5.0 and review of the say output. Measured: 3 new tests, full suite green.

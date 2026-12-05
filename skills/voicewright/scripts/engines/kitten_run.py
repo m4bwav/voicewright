@@ -1,4 +1,4 @@
-"""Draft lines on a CPU with KittenTTS 2 nano or pico (preset voices, no cloning, no GPU). Resumes: an existing output is skipped.
+"""Timing passes (not for listening: judged unpleasant by ear 2026-12-05) on a CPU with KittenTTS 2 nano or pico (preset voices, no cloning, no GPU). Resumes: an existing output is skipped.
 
   python kitten_run.py jobs.json [--model nano|pico]
 

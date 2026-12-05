@@ -18,7 +18,7 @@ import urllib.request
 import wave
 from pathlib import Path
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 SCHEMA = 1
 MODEL_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_CAM++.onnx"
 MODEL_NAME = "wespeaker_en_voxceleb_CAM++.onnx"
@@ -942,6 +942,34 @@ def word_row(path, line, asr, cap, chars, lang=None):
     return row
 
 
+def cmd_say(a):
+    """Spoken form of technical notation (big-O, ratios, units, ranges, versions) for the engine's `say` field."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from speakable import speakable, leftovers
+    if a.lines:
+        f = Path(a.lines)
+        rows = json.loads(f.read_text(encoding="utf-8"))
+        bad = 0
+        for r in rows:
+            if not a.check and (a.force or not r.get("say")):
+                r["say"] = speakable(r.get("text", ""))
+            left = leftovers(r.get("say") or r.get("text", ""))
+            if left:
+                bad += 1
+                print("%s: still reads badly: %s" % (r.get("id", "?"), " ".join(left)))
+        if not a.check:
+            write_lf(f, json.dumps(rows, indent=2, ensure_ascii=False) + "\n")
+        print("%d lines, %d with notation left" % (len(rows), bad))
+        return 1 if (a.check and bad) else 0
+    text = " ".join(a.text)
+    out = text if a.check else speakable(text)
+    left = leftovers(out)
+    print(out)
+    if left:
+        print("notation left: " + " ".join(left), file=sys.stderr)
+    return 1 if (a.check and left) else 0
+
+
 def cmd_words(a):
     """Intelligibility: an ASR transcript against the script, per clip. Without transcripts, pace only."""
     by_id, order = load_lines(a.text)
@@ -1195,6 +1223,12 @@ def main(argv=None):
     s.add_argument("--dest", required=True)
     s.add_argument("--short", action="store_true", help="for clips under about 3 s")
     s.set_defaults(fn=cmd_finish)
+    s = sp.add_parser("say", help="spoken form of notation (O(n), 8:1, 5 um, 26x, v2.1) for the say field")
+    s.add_argument("text", nargs="*")
+    s.add_argument("--lines", help="line list JSON: fill each missing `say` from `text`")
+    s.add_argument("--force", action="store_true", help="with --lines, rewrite `say` even where set")
+    s.add_argument("--check", action="store_true", help="only report notation left; exit 1 if any")
+    s.set_defaults(fn=cmd_say)
     s = sp.add_parser("words", help="WER or CER of ASR transcripts against the script, and pace")
     s.add_argument("clips", nargs="+")
     s.add_argument("--text", nargs="+", required=True, help="lines, a text file, or a line list .json")

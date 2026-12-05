@@ -1,5 +1,9 @@
 # Changelog: voicewright
 
+## 0.5.0 (released 2026-12-05)
+
+New `vw.py say`: turns technical notation into speakable words for the engine's `say` field (big-O, ratios, multipliers and dimensions, about 60 units, ranges, versions, comparison signs, arrows, powers, percent, degrees), fills empty `say` fields in a line list, and `--check` lists notation left. New module `speakable.py`. Because: generate.md asked for hand-written `say` with no tool. Technique harvest 2026-12-05 of Aaryan1524/Visualize studio-voice.mjs (MIT; idea only, rules written fresh). Measured by output-text rules (no notation left): tuning set before 1/25, after 25/25; held out 13 strings before 1/13, after 12/13 (the miss: "1:10" kept as a clock time).
+
 ## 0.4.0 (released 2026-12-03)
 
 New optional runner `engines/kitten_run.py`: CPU-only drafts on KittenTTS 2 nano (int8) or pico (`--model pico`, int4), preset voices, no cloning, resumable jobs.json like the other runners. engines.md gains a "CPU draft, no GPU" row. Because: voicewright named Kokoro for fast presets but had no runner and no route without a GPU. Technique harvest 2026-12-03 of KittenML/KittenTTS (Apache-2.0 code and weights; runner written fresh). Measured on a 24-thread CPU against Kokoro int8 ONNX, faster-whisper small.en: two tuning lines RTF nano 0.0445, pico 0.0284, Kokoro 0.1329, WER 0.0769 for all three; held out line RTF nano 0.0387, Kokoro 0.1292, WER 0.1667 for both (number written as digits). Download nano 29 MB, pico 13 MB, Kokoro 121 MB. Not listened to yet.

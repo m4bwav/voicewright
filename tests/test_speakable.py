@@ -57,6 +57,36 @@ class Speakable(unittest.TestCase):
             self.assertEqual(vw.main(["say", "--check", "O(n)"]), 1)
             self.assertEqual(vw.main(["say", "--check", "plain"]), 0)
 
+    def test_cli_check_prints_output_and_overlaps(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(vw.main(["say", "--check", "Expect 10-20 ms."]), 1)
+        out = buf.getvalue().splitlines()
+        self.assertEqual(out[0], "Expect 10 to 20 milliseconds.")
+        self.assertIn("overlap: range '10-20' and number+unit '20 ms'", out)
+        self.assertIn("left after say: none", out)
+
+    def test_ratio_vs_clock(self):
+        for raw, want in {"Mix 1:10.": "Mix 1 to 10.", "A 1:10 scale model.": "A 1 to 10 scale model.",
+                          "The ratio is 1:10.": "The ratio is 1 to 10.", "1:75": "1 to 75", "1:10": "1 to 10",
+                          "Scale it at 1:10.": "Scale it at 1 to 10.",
+                          "At 9:15 pm.": "At 9:15 pm.", "Open 09:30 daily.": "Open 09:30 daily.",
+                          "Starts at 7:45.": "Starts at 7:45."}.items():
+            self.assertEqual(speakable(raw), want)
+        self.assertTrue(leftovers("Mix 1:10."))
+        self.assertEqual(leftovers("Meet at 12:30."), [])
+
+    def test_unit_number_agreement(self):
+        for raw, want in {"0.2 µm particles": "0.2 micrometers particles",
+                          "0.2 micrometers particles": "0.2 micrometers particles",
+                          "0.2 micrometer particles": "0.2 micrometers particles",
+                          "1 micrometers": "1 micrometer", "1 µm": "1 micrometer", "1.0 kg": "1.0 kilogram",
+                          "1.00 kg": "1.00 kilogram", "1.5 kg": "1.5 kilograms", "2 kgs": "2 kilograms",
+                          "1 mph": "1 mile per hour", "1 meters per second": "1 meter per second",
+                          "5 hertz": "5 hertz"}.items():
+            self.assertEqual(speakable(raw), want)
+            self.assertNotIn("ss ", speakable(raw) + " ")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -52,12 +52,14 @@ Also: [a four-voice pilot scene](.github/samples/pilot-scene.mp3) (MP3, unmixed,
 
 ## Install
 
+New to this? Start with [Getting started](https://github.com/m4bwav/voicewright/wiki/Getting-Started).
+
 ```
 claude plugin marketplace add m4bwav/voicewright
 claude plugin install voicewright@voicewright
 ```
 
-The bible and level checks need only Python 3.9+. Pitch and spectrum need numpy. Identity checks need numpy, onnxruntime and a 27 MB speaker model (`vw.py setup`; WeSpeaker CAM++, CC BY 4.0). `finish` and `review` need ffmpeg. Engines are separate: voicewright helps pick one and includes a batch runner for Qwen3-TTS.
+The bible and level checks need only Python 3.9+ ([how to install](https://github.com/m4bwav/voicewright/wiki/Install-Python)). Pitch and spectrum need numpy. Identity checks need numpy, onnxruntime and a 27 MB speaker model (`vw.py setup`; WeSpeaker CAM++, CC BY 4.0; [how to install](https://github.com/m4bwav/voicewright/wiki/Install-Python#add-numpy-onnxruntime-and-the-speaker-model)). `finish` and `review` need ffmpeg ([how to install](https://github.com/m4bwav/voicewright/wiki/Install-Ffmpeg)). Engines are separate: voicewright helps pick one and includes a batch runner for Qwen3-TTS.
 
 ## How far to trust the numbers
 

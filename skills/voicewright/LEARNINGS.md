@@ -4,6 +4,13 @@ Procedural lessons for SKILL.md. Trigger and Hypothesis are required. Format: MA
 
 ## Active
 
+### L-010 · 2026-11-15 · `qwen-mezzo-collapse`: Qwen3 VoiceDesign gave one young mezzo for every prompt
+- Trigger: a casting pilot asked Qwen3-TTS VoiceDesign for young female mezzo candidates with very different trait prompts; the candidates came out as near-identical speakers, and re-rolls did not separate them
+- Hypothesis: the design model has a narrow prior in that register, so prompt changes move delivery, not identity
+- Rule: when design candidates in one register collapse on an engine, switch engine (VoxCPM2 design separated them) instead of re-rolling prompts or seeds; prove the spread with `VW cast`
+- Scope: skill
+- Status: new · helpful 1 · harmful 0 · last_confirmed 2026-11-27
+
 ### L-009 · 2026-11-27 · `loudness-soft-limit`: peak scaling left clips 8 dB quiet
 - Trigger: voice-library candidate pages, level-matched by peak scaling; some clips stayed up to 8 dB quieter than the rest
 - Hypothesis: one transient sets the peak, so scaling to a common peak leaves the body of a spiky clip quiet

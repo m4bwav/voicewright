@@ -31,7 +31,7 @@ An accent is part of who someone is, not a colour. Use one only when the charact
 
 ## Widening the range when candidates collapse
 
-When two voices sit close, change several of pitch, texture, pace, rhythm and resonance at once, then prove it with `VW cast` (acting craft, untested on engines). In order of cost: different traits; a different seed (works only on engines with no fixed speaker); a different reference with unusual material you have rights to; speaker-embedding blending where the engine exposes it; voice conversion over a base performance. Blends far from training data hold less steadily. Formant and pitch moves over about 2 semitones start to sound processed: listen.
+When two voices sit close, change several of pitch, texture, pace, rhythm and resonance at once, then prove it with `VW cast` (acting craft, untested on engines). In order of cost: different traits (if every prompt gives the same speaker, change engine first: Qwen3 VoiceDesign collapsed young female mezzo prompts, VoxCPM2 did not); a different seed (works only on engines with no fixed speaker); a different reference with unusual material you have rights to; speaker-embedding blending where the engine exposes it; voice conversion over a base performance. Blends far from training data hold less steadily. Formant and pitch moves over about 2 semitones start to sound processed: listen.
 
 Alike voices also separate by style: turn gap, rate, pitch range and loudness. Give speakers in a scene different tempos so it does not run at one pace (book rule, unverified).
 

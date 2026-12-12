@@ -1,5 +1,9 @@
 # Changelog: voicewright
 
+## 0.5.3 (2026-12-12)
+
+- L-010 and design.md: when design candidates in one register collapse to one speaker, change engine before re-rolling. Because: Qwen3 VoiceDesign gave near-identical young female mezzo candidates across very different prompts in a casting pilot; VoxCPM2 design separated them.
+
 ## 0.5.2 (released 2026-12-05)
 
 - The size budget counts only what an agent reads. The installed-folder KB row is now "readable markdown in skills/, KB" (.md and .txt under skills/, evals and fixtures excluded; green 75, yellow 125, 60 KB today). Raw installed size, tracked repository size and the largest file under skills/ are info rows: printed, never yellow, red only past an accident ceiling (installed 5 MB, repository 20 MB, any file under skills/ 1 MB). No skill content changed.

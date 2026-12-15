@@ -58,7 +58,7 @@ VW review --takes t.json --out r.wav   # one clip to listen to
 VW splice <take> <patch> --at 2.1-2.9 --out fixed.wav   # fix one phrase of a good take
 ```
 
-`takes` drops takes with hard measure faults, over the error cap (or pace outliers without transcripts) or off the target length, then ranks the rest by speaker similarity. It ranks; a person picks, since searching on one score drags the others down. `words --transcribe` uses faster-whisper if installed (`pip install faster-whisper`, `VW setup --asr`); else pass `--asr transcripts.json` from any ASR. CHECK and WRONGLANG exit 1; UNSCORED (under 1 s, low confidence) is no verdict.
+`takes` drops takes with hard measure faults, over the error cap (or pace outliers without transcripts) or off the target length, then ranks the rest by speaker similarity. It ranks; a person picks, since searching on one score drags the others down. `words --transcribe` uses faster-whisper if installed (`pip install faster-whisper`, `VW setup --asr`); else pass `--asr transcripts.json` from any ASR. CHECK and WRONGLANG exit 1; UNSCORED (under 1 s, low confidence) is no verdict. A clip with no speech (silence, a DC offset, low hiss) is a hard fault everywhere and never goes to ASR, which invents words for silence.
 
 FAIL and DRIFT are not verdicts until heard, but do not deliver them unheard. What each number means and what it was calibrated on: [references/thresholds.md](references/thresholds.md). Speaker scores measure sameness, never quality; a score cannot prove a voice is good or not stereotyped.
 

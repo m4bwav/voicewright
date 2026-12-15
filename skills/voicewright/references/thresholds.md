@@ -31,6 +31,7 @@ Limits for the first table: clean read English speech of real people, not TTS, n
 
 | check | value | basis |
 |---|---|---|
+| no speech | under 0.2 s of 50 ms frames above -50 dBFS RMS once the DC offset is removed; a hard fault in `measure` and `takes`, and `words` scores it WER 1.0 (CHECK) without asking ASR | starter value: 10 dB over the ACX -60 noise limit, so a compliant floor never counts as speech. Checked 2026-12-14 on synthetic silence, a 0.25 DC offset and -70 dBFS hiss (all 0.0 s) and on 4 s cuts of the published pilot sample (2.25 to 2.9 s, the quietest at -38 dB speech RMS). Louder non-speech (hum, hiss over -50 dB) passes it; the noise-floor check and ASR catch those. Idea: crunchymurmur-transcription (MIT), no-speech decided before inference |
 | clipping | peak at -0.1 dBFS or over 2 clipped samples | arithmetic |
 | noise floor | fail over -40 dB, warn over -60 dB | -60 is the ACX limit; -40 is a starter value, uncalibrated |
 | phrase level jump | 6 dB | starter value, uncalibrated |

@@ -20,6 +20,10 @@ Not covered: real listening, second platform (untested elsewhere for the action 
 
 Unit tests in `tests/test_words_asr.py` inject a fake transcriber: identical text PASS, dropped tail CHECK with the skipped words, a repeated and an inserted word, WRONGLANG (es at 0.9 against `--lang en`), UNSCORED for a short clip and for low log-prob, number and CJK normalising, the missing-dependency message (skipped when faster-whisper is installed). Suite 31 to 38 tests, all pass. Live run, faster-whisper base on CPU, one Windows SAPI line and the same line cut at 2.2 s: PASS 0.000 and CHECK 0.364 (skipped: every night at nine), exit 1.
 
+## No-speech gate, 2026-12-14
+
+`tests/test_no_speech.py`: silence, a constant offset and -70 dBFS hiss read 0.0 s of speech, a 30 dB quieter read still counts; `measure` fails them and skips pitch; `words` gives CHECK at WER 1.0 without calling the transcriber, and ignores a low log-prob transcript of hiss instead of calling it UNSCORED; `takes` drops silent and hiss takes and keeps the spoken one. On the harvest fixtures before the gate, `takes` without ASR kept the silent and hiss takes and dropped the only spoken take as a pace outlier.
+
 ## Fixtures
 
 `make_fixture.py` needs `VW_EVAL_AUDIO`: a folder of invented-voice clips, kept out of the repo until cleared. Mark's copy is `voicewright-lab/fixture_src`. It holds nine distinct voices (`captain dwarf kid maid merchant soldier villain wizard queen`, all under 0.55 pairwise), `captain_dup` (a clone of captain, 0.806), `other_voice_line` (planted drift, 0.259) and `lines/` (dwarf clones, the flagged 0.350 line removed).

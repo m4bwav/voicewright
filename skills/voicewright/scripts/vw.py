@@ -4,6 +4,8 @@ pitch and spectrum; numpy + onnxruntime + a 27 MB speaker model add identity che
 calibrated as stated in references/thresholds.md; a person's ear is the final test."""
 # Harvest provenance (2026-11-28): ampixa-open-tts-lb https://github.com/Ampixa/open-tts-leaderboard (Apache-2.0, ideas and settings);
 # ampixa-hindi-leak https://github.com/Ampixa/hindi-leak-detector (no licence, ideas only, nothing copied). Used by `words`.
+# harvestwright: crunchymurmur-transcription https://github.com/a-streetcoder/crunchymurmur-transcription tier - 2026-12-14
+# (MIT, idea only: decide no-speech before ASR, so silence and DC offsets never reach a transcriber). Used by the no-speech gate.
 import argparse
 import array
 import hashlib
@@ -42,6 +44,8 @@ T = {
     "wrong_lang_prob": 0.5,  # words: another detected language at this probability is WRONGLANG
     "asr_min_s": 1.0,       # words: shorter clips are UNSCORED
     "asr_min_logprob": -1.0,  # words: whisper mean log-prob under this is UNSCORED (its own default cut)
+    "speech_floor_db": -50.0,  # no-speech gate: 50 ms frame RMS after DC removal; 10 dB over the ACX noise limit
+    "min_speech_s": 0.2,    # no-speech gate: less than this above the floor is no speech
 }
 
 # Loudness per destination. Whole-mix targets are marked: they do not apply to a line on its own.
@@ -107,6 +111,37 @@ def frame_rms(a, sr, ms=50):
     return out
 
 
+def speech_seconds(a, sr, ms=50):
+    """Seconds of frames above the absolute speech floor once the DC offset is removed. The other level checks
+    compare frames with the loudest one, so digital silence, a constant offset or dither all read as voiced;
+    this one decides no-speech before any ASR, which would otherwise invent words for it."""
+    if not a:
+        return 0.0
+    mean = sum(a) / len(a)
+    n = max(1, int(sr * ms / 1000))
+    floor = 32768.0 * 10 ** (T["speech_floor_db"] / 20)
+    hits = 0
+    for i in range(0, max(1, len(a) - n + 1), n):
+        chunk = a[i:i + n]
+        if math.sqrt(sum((s - mean) ** 2 for s in chunk) / max(1, len(chunk))) > floor:
+            hits += 1
+    return round(hits * ms / 1000, 2)
+
+
+def no_speech(seconds):
+    return seconds < T["min_speech_s"]
+
+
+def measure_clip(a, sr):
+    """Level, then spectrum and pitch only when there is speech to measure (pitch on a DC offset is noise)."""
+    m = measure_level(a, sr)
+    if no_speech(m.get("speech_s", 0.0)):
+        m["spectrum"] = "skipped: no speech"
+    else:
+        m.update(measure_spectrum(a, sr))
+    return m
+
+
 def measure_level(a, sr):
     """Standard library only."""
     if not a:
@@ -122,6 +157,7 @@ def measure_level(a, sr):
         "duration_s": round(len(a) / sr, 2), "rate": sr, "peak_db": round(db(peak), 1), "clipped_samples": clipped,
         "rms_db": round(db(math.sqrt(sum(s * s for s in a) / len(a)) / 32768.0), 1),
         "noise_floor_db": round(sum(quiet) / len(quiet), 1),
+        "speech_s": speech_seconds(a, sr),
     }
     if speech:
         r["speech_rms_db"] = round(db(math.sqrt(sum(frames[i] ** 2 for i in speech) / len(speech))), 1)
@@ -270,6 +306,9 @@ def pitch(x, sr, np):
 def judge(m):
     """Return (errors, warnings) for one measured clip. Heuristics, not verdicts."""
     e, w = [], []
+    if "speech_s" in m and no_speech(m["speech_s"]):
+        e.append("no speech: %s s above %s dBFS after DC removal (silence, offset or hiss: re-render)"
+                 % (m["speech_s"], T["speech_floor_db"]))
     if m.get("clipped_samples", 0) > 2 or m.get("peak_db", -99) >= T["clip_peak"]:
         e.append("clipping: peak %s dB, %s samples" % (m.get("peak_db"), m.get("clipped_samples")))
     if m.get("noise_floor_db", -99) > T["noise_floor"]:
@@ -522,8 +561,7 @@ def cmd_measure(a):
     bad = 0
     for p in a.files:
         pcm, sr = read_pcm(p)
-        m = measure_level(pcm, sr)
-        m.update(measure_spectrum(pcm, sr))
+        m = measure_clip(pcm, sr)
         e, w = judge(m)
         if a.json:
             print(json.dumps({"file": str(p), **m, "errors": e, "warnings": w}))
@@ -912,11 +950,23 @@ def word_row(path, line, asr, cap, chars, lang=None):
     text = line.get("text", "")
     words = len(norm_words(text))
     secs = len(pcm) / sr
-    vs = voiced_seconds(pcm, sr)
-    row = {"file": str(path), "words": words, "seconds": round(secs, 2),
+    sp = speech_seconds(pcm, sr)
+    vs = voiced_seconds(pcm, sr) if not no_speech(sp) else 0
+    row = {"file": str(path), "words": words, "seconds": round(secs, 2), "speech_s": sp,
            "s_per_word": round(secs / words, 2) if words else None,
            "chars_per_voiced_s": round(len("".join(norm_words(text))) / vs, 2) if vs and text else None}
     hyp = asr.get(Path(path).stem)
+    if no_speech(sp) and text:
+        # Nothing was said, so every word is missing; an ASR transcript of silence is an invention, kept apart.
+        chars = chars or is_cjk(text)
+        r = norm_words(text)
+        r = list("".join(r)) if chars else r
+        row.update({"cer" if chars else "wer": 1.0, "sub": 0, "del": len(r), "ins": 0, "transcript": "",
+                    "no_speech": True, "status": "CHECK", "skipped": r, "inserted": [], "repeated": [],
+                    "substituted": []})
+        if hyp is not None:
+            row["asr_ignored"] = hyp.get("text", "") if isinstance(hyp, dict) else hyp
+        return row
     if hyp is None:
         row["status"] = "NO-ASR"
         return row
@@ -987,7 +1037,7 @@ def cmd_words(a):
     cap = T["wer_warn"] if a.max is None else a.max
     bad = 0
     for i, p in enumerate(a.clips):
-        if tr:
+        if tr and not no_speech(speech_seconds(*read_pcm(p))):
             asr[Path(p).stem] = tr(p)
         r = word_row(p, line_for(p, i, by_id, order), asr, cap, a.cer, a.lang)
         bad += r["status"] in ("CHECK", "WRONGLANG")
@@ -996,6 +1046,10 @@ def cmd_words(a):
         else:
             k = "cer" if "cer" in r else "wer"
             err = ("%s %.3f sub %d del %d ins %d" % (k, r[k], r["sub"], r["del"], r["ins"])) if k in r else "no transcript"
+            if r.get("no_speech"):
+                err = "no speech: %s s above %s dBFS, %s %.3f" % (r["speech_s"], T["speech_floor_db"], k, r[k])
+                if r.get("asr_ignored"):
+                    err += " (ASR heard '%s' in it: ignored)" % r["asr_ignored"]
             for n in ("skipped", "repeated", "inserted"):
                 if r.get(n):
                     err += " %s: %s" % (n, " ".join(r[n]))
@@ -1005,7 +1059,7 @@ def cmd_words(a):
     return 1 if bad else 0
 
 
-HARD = ("clipping", "noise floor", "level jump", "tail", "steady tone")
+HARD = ("no speech", "clipping", "noise floor", "level jump", "tail", "steady tone")
 
 
 def soft_embedder():
@@ -1060,12 +1114,11 @@ def cmd_takes(a):
             line = line_for(p, i, by_id, order)
             r = word_row(p, line, asr, a.max, False)
             pcm, sr = read_pcm(p)
-            m = measure_level(pcm, sr)
-            m.update(measure_spectrum(pcm, sr))
+            m = measure_clip(pcm, sr)
             e, w = judge(m)
             r["drop"] = ["measure: " + x for x in e + w if x.startswith(HARD)]
             r["listen"] = [x for x in w if not x.startswith(HARD)]
-            if r.get("status") == "CHECK":
+            if r.get("status") == "CHECK" and not r.get("no_speech"):
                 r["drop"].append("wer %.3f over %.2f" % (r["wer"], a.max))
             target = a.target_s or line.get("target_s")
             r["fit"], hint = fit(r["seconds"], target, a.tol)

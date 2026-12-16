@@ -56,6 +56,13 @@ class CriticalWords(unittest.TestCase):
         self.assertEqual(got, [{"term": "north gate", "kind": "term", "want": 1, "heard": 0}])
         self.assertEqual(crit("Ask Maren.", "ask marin", ["Maren"], auto=False)[0]["term"], "maren")
 
+    def test_possessive_of_a_listed_name_and_grouped_digits(self):
+        self.assertTrue(crit("Riley's report is due.", "morgan's report is due", ["Riley"]))
+        self.assertEqual(crit("Riley's report is due.", "rileys report is due", ["Riley"]), [])
+        self.assertEqual(crit("Pay 1,500 now.", "pay 1500 now"), [])
+        self.assertEqual(crit("Pay 1,500 now.", "pay fifteen hundred now")[0]["kind"], "number")
+        self.assertEqual(crit("Rows 1,2 and 3.", "rows one two and three"), [])
+
     def test_auto_off_keeps_only_listed_terms(self):
         self.assertEqual(crit("No hay doce.", "hay trece", auto=False), [])
 
@@ -101,6 +108,19 @@ class WordsCritical(unittest.TestCase):
         (self.d / "lines.json").write_text(json.dumps([{"id": "l1", "text": text, "critical": ["Orrin"]}]), encoding="utf-8")
         code, out = self.words(str(self.d / "lines.json"), hyp, "--json")
         self.assertEqual(json.loads(out)["critical"], [{"term": "orrin", "kind": "term", "want": 1, "heard": 0}])
+        (self.d / "lines.json").write_text(json.dumps([{"id": "l1", "text": text, "critical": "Orrin"}]), encoding="utf-8")
+        code, out = self.words(str(self.d / "lines.json"), hyp, "--json")  # one term as a bare string
+        self.assertEqual(json.loads(out)["status"], "CHECK")
+        (self.d / "lines.json").write_text(json.dumps([{"id": "l1", "text": text, "critical": 5}]), encoding="utf-8")
+        code, out = self.words(str(self.d / "lines.json"), hyp, "--json")
+        self.assertEqual(code, 2)
+        self.assertIn("critical", out)
+        self.assertNotIn("Traceback", out)
+
+    def test_language_code_case_and_region(self):
+        for lang in ("EN", "en-US"):
+            code, out = self.words(LINE, "do open the north gate until the third bell rings", "--lang", lang, "--json")
+            self.assertEqual(json.loads(out)["critical"][0]["kind"], "negation", lang)
 
     def test_other_language_checks_listed_terms_only(self):
         text = "No abras la puerta norte hasta la tercera campana, Maren."

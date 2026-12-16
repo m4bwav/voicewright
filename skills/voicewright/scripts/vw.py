@@ -23,7 +23,7 @@ import urllib.request
 import wave
 from pathlib import Path
 
-VERSION = "0.5.3"
+VERSION = "0.6.0"
 SCHEMA = 1
 MODEL_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_CAM++.onnx"
 MODEL_NAME = "wespeaker_en_voxceleb_CAM++.onnx"
@@ -814,7 +814,11 @@ def is_cjk(text):
 def norm_words(s):
     """Lower case, no punctuation, apostrophes dropped, whole numbers and a few abbreviations spelled out.
     Seed-TTS (arXiv 2406.02430) scores WER on normalised text; both sides go through this."""
-    s = "".join(c if c.isalnum() or c.isspace() else ("" if c in "'’" else " ") for c in s.lower())
+    s = s.lower()
+    # "1,500" is one number: drop a comma that sits between a digit and a group of three digits
+    s = "".join("" if c == "," and 0 < i < len(s) - 3 and s[i - 1].isdigit() and s[i + 1:i + 4].isdigit()
+                and not s[i + 4:i + 5].isdigit() else c for i, c in enumerate(s))
+    s = "".join(c if c.isalnum() or c.isspace() else ("" if c in "'’" else " ") for c in s)
     out = []
     for w in s.split():
         if w.isdigit() and w.isascii():
@@ -977,6 +981,9 @@ def critical_words(ref, hyp, terms=(), auto=True):
         ph = norm_words(t)
         if ph and tuple(ph) not in seen:
             seen.add(tuple(ph))
+            owned = ph[:-1] + [ph[-1] + "s"]
+            if not phrase_count(ref, ph) and phrase_count(ref, owned):
+                ph = owned  # the script holds the possessive: norm_words turns "Riley's" into "rileys"
             add(" ".join(ph), "term", phrase_count(ref, ph), phrase_count(hyp, ph))
     if auto:
         add("negation", "negation", sum(w in NEGATIONS for w in ref), sum(w in NEGATIONS for w in hyp))
@@ -1030,7 +1037,12 @@ def word_row(path, line, asr, cap, chars, lang=None, critical=True, terms=()):
     crit = []
     if critical and not chars:
         # Numbers and negations are English lists; listed terms are checked in any language.
-        crit = critical_words(r, h, list(line.get("critical") or []) + list(terms or []), auto=lang in (None, "en"))
+        own = line.get("critical") or []
+        own = [own] if isinstance(own, str) else own
+        if not isinstance(own, (list, tuple)) or not all(isinstance(t, str) for t in own):
+            die("`critical` in the line list must be a list of words or phrases, got %r" % (own,))
+        english = (lang or "en").lower().replace("_", "-").split("-")[0] == "en"
+        crit = critical_words(r, h, list(own) + list(terms or []), auto=english)
         row["critical"] = crit
     det, prob = info.get("language"), info.get("language_probability")
     if det:

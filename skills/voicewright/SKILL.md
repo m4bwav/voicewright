@@ -52,13 +52,13 @@ Keep a line list with `text` for subtitles and `say` for the engine, and a pronu
 VW measure <clips>               # level, noise, clipping, jumps, tail, sibilance, tones, flat reads
 VW line <bible> <voice> <clips>  # same voice as the reference
 VW cast <bible>                  # the cast stays apart
-VW words <clips> --text lines.json --transcribe --lang en   # WER per clip: skipped, repeated, wrong words, wrong language
+VW words <clips> --text lines.json --transcribe --lang en   # WER per clip: skipped, repeated, wrong words, wrong language, critical words
 VW takes <bible> <voice> <takes> --text lines.json [--target-s 4.5] --json > t.json   # gate, rank, keep 2
 VW review --takes t.json --out r.wav   # one clip to listen to
 VW splice <take> <patch> --at 2.1-2.9 --out fixed.wav   # fix one phrase of a good take
 ```
 
-`takes` drops takes with hard measure faults, over the error cap (or pace outliers without transcripts) or off the target length, then ranks the rest by speaker similarity. It ranks; a person picks, since searching on one score drags the others down. `words --transcribe` uses faster-whisper if installed (`pip install faster-whisper`, `VW setup --asr`); else pass `--asr transcripts.json` from any ASR. CHECK and WRONGLANG exit 1; UNSCORED (under 1 s, low confidence) is no verdict. A clip with no speech (silence, a DC offset, low hiss) is a hard fault everywhere and never goes to ASR, which invents words for silence.
+`takes` drops takes with hard measure faults, over the error cap (or pace outliers without transcripts) or off the target length, then ranks the rest by speaker similarity. It ranks; a person picks, since searching on one score drags the others down. `words --transcribe` uses faster-whisper if installed (`pip install faster-whisper`, `VW setup --asr`); else pass `--asr transcripts.json` from any ASR. CHECK and WRONGLANG exit 1; UNSCORED (under 1 s, low confidence) is no verdict. A wrong number, a lost or added negation, or a missing name listed under `critical` on the line is CHECK in `words` and a drop in `takes` even under the cap, since one such word changes what the line says ([thresholds](references/thresholds.md)). A clip with no speech (silence, a DC offset, low hiss) is a hard fault everywhere and never goes to ASR, which invents words for silence.
 
 FAIL and DRIFT are not verdicts until heard, but do not deliver them unheard. What each number means and what it was calibrated on: [references/thresholds.md](references/thresholds.md). Speaker scores measure sameness, never quality; a score cannot prove a voice is good or not stereotyped.
 

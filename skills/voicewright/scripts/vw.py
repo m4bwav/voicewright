@@ -6,6 +6,9 @@ calibrated as stated in references/thresholds.md; a person's ear is the final te
 # ampixa-hindi-leak https://github.com/Ampixa/hindi-leak-detector (no licence, ideas only, nothing copied). Used by `words`.
 # harvestwright: crunchymurmur-transcription https://github.com/a-streetcoder/crunchymurmur-transcription tier - 2026-12-14
 # (MIT, idea only: decide no-speech before ASR, so silence and DC offsets never reach a transcriber). Used by the no-speech gate.
+# harvestwright: ishandutta2007-awesome-ai-meeting-notes https://github.com/ishandutta2007/Awesome-AI-Meeting-Notes tier - 2026-12-16
+# (its entry https://github.com/silverstein/minutes, MIT, idea only: count the words that carry the meaning apart from WER).
+# Used by the critical-word check in `words` and `takes`.
 import argparse
 import array
 import hashlib
@@ -943,7 +946,52 @@ def word_lists(ref, hyp):
     return out
 
 
-def word_row(path, line, asr, cap, chars, lang=None):
+NUMBER_WORDS = frozenset(ONES + TENS[2:] + ["hundred", "thousand", "million", "billion"])
+# norm_words drops apostrophes, so "don't" arrives here as "dont".
+NEGATIONS = frozenset(("no not never neither nor without cannot nobody nothing none nowhere dont doesnt didnt cant "
+                       "couldnt wont wouldnt shouldnt isnt arent wasnt werent hasnt havent hadnt mustnt neednt shant "
+                       "aint mightnt").split())
+SAME_SOUND = {"one": ("won",), "two": ("to", "too"), "four": ("for", "fore"), "eight": ("ate",)}
+
+
+def phrase_count(tokens, phrase):
+    n = len(phrase)
+    return sum(tokens[i:i + n] == phrase for i in range(len(tokens) - n + 1))
+
+
+def critical_words(ref, hyp, terms=(), auto=True):
+    """Words that carry the meaning, counted in the script and in the transcript: listed terms (names, places),
+    and with auto every number and the count of negations. Returns the mismatches as {term, kind, want, heard}.
+    A count, not an alignment: a word that moved inside the line still matches. Idea from the speech scoring of
+    Minutes (MIT), which counts such phrases beside WER because one of them can flip a line that WER passes.
+    Unlike it, numbers are compared as spoken ("12" is "twelve"), "do not" matches "don't", and a number that
+    sounds like another word (two, to) matches that word, since no ear or ASR can tell them apart."""
+    out = []
+
+    def add(term, kind, want, heard):
+        if want != heard:
+            out.append({"term": term, "kind": kind, "want": want, "heard": heard})
+
+    seen = set()
+    for t in terms or ():
+        ph = norm_words(t)
+        if ph and tuple(ph) not in seen:
+            seen.add(tuple(ph))
+            add(" ".join(ph), "term", phrase_count(ref, ph), phrase_count(hyp, ph))
+    if auto:
+        add("negation", "negation", sum(w in NEGATIONS for w in ref), sum(w in NEGATIONS for w in hyp))
+        for w in sorted(set(ref) | set(hyp)):
+            if (w in NUMBER_WORDS or any(c.isdigit() for c in w)) and (w,) not in seen:
+                same = (w,) + SAME_SOUND.get(w, ())
+                add(w, "number", sum(x in same for x in ref), sum(x in same for x in hyp))
+    return out
+
+
+def critical_text(crit):
+    return ", ".join("%s %d>%d" % (c["term"], c["want"], c["heard"]) for c in crit)
+
+
+def word_row(path, line, asr, cap, chars, lang=None, critical=True, terms=()):
     """One clip against its script line. VALL-E (arXiv 2301.02111) names skipped and repeated words as the
     sampling fault; the counts and lists say which."""
     pcm, sr = read_pcm(path)
@@ -979,6 +1027,11 @@ def word_row(path, line, asr, cap, chars, lang=None):
     if chars:
         r, h = list("".join(r)), list("".join(h))
     row.update(word_lists(r, h))
+    crit = []
+    if critical and not chars:
+        # Numbers and negations are English lists; listed terms are checked in any language.
+        crit = critical_words(r, h, list(line.get("critical") or []) + list(terms or []), auto=lang in (None, "en"))
+        row["critical"] = crit
     det, prob = info.get("language"), info.get("language_probability")
     if det:
         row.update({"language": det, "language_probability": prob})
@@ -988,7 +1041,7 @@ def word_row(path, line, asr, cap, chars, lang=None):
     elif not text or secs < T["asr_min_s"] or (alp is not None and alp < T["asr_min_logprob"]):
         row["status"] = "UNSCORED"
     else:
-        row["status"] = "PASS" if rate <= cap else "CHECK"
+        row["status"] = "PASS" if rate <= cap and not crit else "CHECK"
     return row
 
 
@@ -1039,7 +1092,7 @@ def cmd_words(a):
     for i, p in enumerate(a.clips):
         if tr and not no_speech(speech_seconds(*read_pcm(p))):
             asr[Path(p).stem] = tr(p)
-        r = word_row(p, line_for(p, i, by_id, order), asr, cap, a.cer, a.lang)
+        r = word_row(p, line_for(p, i, by_id, order), asr, cap, a.cer, a.lang, not a.no_critical, a.critical)
         bad += r["status"] in ("CHECK", "WRONGLANG")
         if a.json:
             print(json.dumps(r, ensure_ascii=False))
@@ -1053,6 +1106,8 @@ def cmd_words(a):
             for n in ("skipped", "repeated", "inserted"):
                 if r.get(n):
                     err += " %s: %s" % (n, " ".join(r[n]))
+            if r.get("critical"):
+                err += " critical (script>heard): %s" % critical_text(r["critical"])
             if r.get("language"):
                 err += " lang %s %.2f" % (r["language"], r["language_probability"] or 0)
             print("%s %s  %s s/word %s  %s" % (r["status"], p, err, r["s_per_word"], "cps %s" % r["chars_per_voiced_s"]))
@@ -1112,14 +1167,17 @@ def cmd_takes(a):
         rows = []
         for i, p in items:
             line = line_for(p, i, by_id, order)
-            r = word_row(p, line, asr, a.max, False)
+            r = word_row(p, line, asr, a.max, False, critical=not a.no_critical)
             pcm, sr = read_pcm(p)
             m = measure_clip(pcm, sr)
             e, w = judge(m)
             r["drop"] = ["measure: " + x for x in e + w if x.startswith(HARD)]
             r["listen"] = [x for x in w if not x.startswith(HARD)]
             if r.get("status") == "CHECK" and not r.get("no_speech"):
-                r["drop"].append("wer %.3f over %.2f" % (r["wer"], a.max))
+                if r["wer"] > a.max:
+                    r["drop"].append("wer %.3f over %.2f" % (r["wer"], a.max))
+                if r.get("critical"):
+                    r["drop"].append("critical words (script>heard): %s" % critical_text(r["critical"]))
             target = a.target_s or line.get("target_s")
             r["fit"], hint = fit(r["seconds"], target, a.tol)
             if r["fit"] not in (None, "fits"):
@@ -1300,6 +1358,11 @@ def main(argv=None):
     s.add_argument("--transcribe", action="store_true", help="transcribe with faster-whisper (optional dependency)")
     s.add_argument("--model", default="small", help="faster-whisper model: tiny, base, small, ...")
     s.add_argument("--lang", help="expected language code, e.g. en; another detected language is WRONGLANG")
+    s.add_argument("--critical", nargs="+", default=[], metavar="TERM",
+                   help="names or terms that must be heard as often as written, in every line "
+                        "(per line: a `critical` list in the line list)")
+    s.add_argument("--no-critical", action="store_true",
+                   help="WER only: a wrong number, negation or listed term under the cap stays PASS")
     s.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_words)
     s = sp.add_parser("takes", help="gate and rank takes of each line, keep the best for a listen")
@@ -1310,6 +1373,7 @@ def main(argv=None):
     s.add_argument("--asr")
     s.add_argument("--max", type=float, default=0.05)
     s.add_argument("--band", type=float, default=0.2, help="pace band around the median without transcripts")
+    s.add_argument("--no-critical", action="store_true", help="do not drop a take for a wrong number, negation or listed term")
     s.add_argument("--target-s", type=float, help="target length in seconds for every line")
     s.add_argument("--targets", help="line list .json with per-line target_s")
     s.add_argument("--tol", type=float, default=0.1)

@@ -1,5 +1,9 @@
 # Changelog: voicewright
 
+## 0.6.0 (2026-12-16)
+
+- `words` and `takes`: critical words. A number, a negation or a term listed for the line (`critical` in the line list, `--critical`) that is not heard as often as written is CHECK in `words` and a drop in `takes`, even under the error cap; `--no-critical` turns it off. Because: one such word changes what the line says and costs under 0.15 WER in any line of seven words or more. On transcripts with one word changed by rule, 40 of 40 own lines and 136 of 147 held-out lines passed before and none after; none of 363 control transcripts gained a flag. No audio or ASR in that check, so how often ASR mishears such a word in a good take is open. Idea: the speech scoring of Minutes (MIT). An independent check with its own faults on 130 fixture lines agreed: 178 of 185 number and negation faults passed before, none after; 260 control transcripts kept their verdict. It found five small faults, fixed here: the possessive of a listed name ("Riley's") was not checked; `critical` given as one string was ignored, and as a non-list crashed (now exit 2); `--lang EN` or `en-US` turned the number and negation check off; "1,500" and "1500" did not match. Known limits: a digit and a differently spelled number ("3rd" and "third", "100" and "a hundred") are CHECK, ordinal words are not treated as numbers, and names are checked only when listed.
+
 ## 0.5.3 (2026-12-12)
 
 - L-010 and design.md: when design candidates in one register collapse to one speaker, change engine before re-rolling. Because: Qwen3 VoiceDesign gave near-identical young female mezzo candidates across very different prompts in a casting pilot; VoxCPM2 design separated them.

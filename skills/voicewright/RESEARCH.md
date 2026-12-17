@@ -18,3 +18,10 @@ Current understanding lives in `references/`; sources in the repository's `ai-do
 ## Search plan
 
 Beat `ai-voice` leads (`everscout.py leads --beat ai-voice --since <last_checked>`); engine repos in its sources; TTS Arena; Artificial Analysis speech; ElevenLabs changelog; NO FAKES status; Steam AI disclosure; arXiv "speaker similarity" TTS.
+
+### R-20261217-1 · 2026-12-17 · GRAFT: per-word pronunciation in zero-shot TTS
+- Summary: Binds a short spoken sample of one word (any voice) to its position in the prompt so a codec-LM TTS says rare names right in the target voice. For voice bibles: keep a pronunciation-sample list for proper nouns; watch for an open implementation.
+- Track: subject
+- Sources: https://arxiv.org/abs/2607.02633
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-keepers.json)

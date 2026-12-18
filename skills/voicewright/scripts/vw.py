@@ -23,7 +23,7 @@ import urllib.request
 import wave
 from pathlib import Path
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 SCHEMA = 1
 MODEL_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_CAM++.onnx"
 MODEL_NAME = "wespeaker_en_voxceleb_CAM++.onnx"
@@ -914,7 +914,9 @@ def load_asr(path):
 
 def make_transcriber(model, lang=None):
     """faster-whisper on CPU, int8. Optional: imported only here. Returns path -> {text, language, ...}.
-    Tests replace this function, so no model is downloaded."""
+    Tests replace this function, so no model is downloaded. `model` "cohere" picks cohere_transcriber."""
+    if model.lower().startswith("cohere"):
+        return cohere_transcriber(lang)
     try:
         from faster_whisper import WhisperModel
     except ImportError:
@@ -930,6 +932,41 @@ def make_transcriber(model, lang=None):
         return {"text": " ".join(s.text.strip() for s in segs), "language": info.language,
                 "language_probability": round(float(info.language_probability), 3),
                 "avg_logprob": round(sum(lp) / len(lp), 3) if lp else None}
+    return run
+
+
+# harvestwright: coherelabs-cohere-transcribe-2.0 https://huggingface.co/CohereLabs/cohere-transcribe-2.0 model - 2026-12-17
+# (Apache-2.0 weights; written from the card's documented transformers calls). Optional GPU backend for `words`.
+COHERE_ASR = "CohereLabs/cohere-transcribe-2.0"
+COHERE_LANGS = {"ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh"}
+
+
+def cohere_transcriber(lang=None):
+    """Cohere Transcribe 2.0 through transformers (5.27 or newer), on CUDA in bf16 when present (about 4.1 GB),
+    else CPU. It gives no language probability or log-prob, so WRONGLANG and the low-confidence UNSCORED need
+    faster-whisper; with --lang it transcribes in that language. Returns path -> {text}."""
+    code = (lang or "").lower().replace("_", "-").split("-")[0] or None
+    if code and code not in COHERE_LANGS:
+        die("--model cohere knows %s, not %r; use faster-whisper for it" % (" ".join(sorted(COHERE_LANGS)), lang))
+    try:
+        import numpy
+        import torch
+        from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
+    except ImportError:
+        die("--model cohere needs torch and transformers 5.27+: pip install torch transformers accelerate")
+    cuda = torch.cuda.is_available()
+    proc = AutoProcessor.from_pretrained(COHERE_ASR)
+    m = AutoModelForSpeechSeq2Seq.from_pretrained(COHERE_ASR, device_map="cuda" if cuda else "cpu",
+                                                  dtype=torch.bfloat16 if cuda else torch.float32, use_kernels=False)
+
+    def run(path):
+        pcm, _ = read_pcm(path, 16000)
+        audio = numpy.asarray(pcm, dtype=numpy.float32) / 32768.0
+        inp = proc.apply_transcription_request(audio, language=code).to(m.device, dtype=m.dtype)
+        with torch.inference_mode():
+            out = m.generate(**inp)
+        text = proc.decode(out, skip_special_tokens=True, audio_chunk_index=inp["audio_chunk_index"])[0]
+        return {"text": text.strip()}
     return run
 
 
@@ -1367,8 +1404,8 @@ def main(argv=None):
     s.add_argument("--asr", help="transcripts.json: clip name -> transcript")
     s.add_argument("--max", type=float, help="error cap for PASS (default wer_warn 0.15, starter value)")
     s.add_argument("--cer", action="store_true", help="characters instead of words (automatic for CJK text)")
-    s.add_argument("--transcribe", action="store_true", help="transcribe with faster-whisper (optional dependency)")
-    s.add_argument("--model", default="small", help="faster-whisper model: tiny, base, small, ...")
+    s.add_argument("--transcribe", action="store_true", help="transcribe with faster-whisper or --model cohere (optional dependencies)")
+    s.add_argument("--model", default="small", help="faster-whisper model: tiny, base, small, ...; or cohere (Cohere Transcribe 2.0, GPU, 14 languages)")
     s.add_argument("--lang", help="expected language code, e.g. en; another detected language is WRONGLANG")
     s.add_argument("--critical", nargs="+", default=[], metavar="TERM",
                    help="names or terms that must be heard as often as written, in every line "

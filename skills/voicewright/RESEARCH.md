@@ -25,3 +25,17 @@ Beat `ai-voice` leads (`everscout.py leads --beat ai-voice --since <last_checked
 - Sources: https://arxiv.org/abs/2607.02633
 - Magnitude: minor
 - Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-keepers.json)
+
+### R-20261219-1 · 2026-12-19 · The False Resonance: A Critical Examination of Emotion Embedding Similarity for Speech Generation Evaluation
+- Summary: Cosine similarity of emotion2vec-style embeddings tracks speaker and wording, not emotion, under controlled tests. For voicewright: do not rank emotional takes by embedding similarity.
+- Track: subject
+- Sources: https://doi.org/10.21437/interspeech.2026-39
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b2-keepers.json)
+
+### R-20261219-2 · 2026-12-19 · Toward Human-Aligned Judgement of Speech Emotion Similarity
+- Summary: SES-Bench: human pairwise judgments of which candidate matches a reference's emotion, for testing automatic metrics. Watch item: a benchmark to validate any emotion-match scorer voicewright adopts.
+- Track: subject
+- Sources: https://arxiv.org/abs/2609.32504
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b2-keepers.json)

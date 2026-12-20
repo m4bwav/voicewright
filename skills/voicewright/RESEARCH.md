@@ -39,3 +39,17 @@ Beat `ai-voice` leads (`everscout.py leads --beat ai-voice --since <last_checked
 - Sources: https://arxiv.org/abs/2609.32504
 - Magnitude: minor
 - Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b2-keepers.json)
+
+### R-20261220-1 · 2026-12-20 · Guidance at Pure Noise Erodes Speaker Similarity in Few-Step Token-Conditioned Flow-Matching TTS
+- Summary: At 2-4 Euler steps, speaker similarity drops 1-6 points with WER unchanged; the loss comes from CFG on the first step. For voicewright: skip or reduce guidance on the first step when running few-step decoders.
+- Track: subject
+- Sources: https://arxiv.org/abs/2611.11179
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b3-keepers.json)
+
+### R-20261220-2 · 2026-12-20 · Joint Residual Reweighting for Classifier Free Guidance in Flow-Matching Zero-Shot TTS
+- Summary: Splits CFG into text, speaker and joint residuals to avoid the text-accuracy vs speaker-similarity trade-off. For voicewright: background on per-condition guidance weights in zero-shot clones.
+- Track: subject
+- Sources: https://arxiv.org/abs/2606.25672
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b3-keepers.json)

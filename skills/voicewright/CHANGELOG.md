@@ -1,5 +1,10 @@
 # Changelog: voicewright
 
+## 0.8.0 (2026-12-21)
+
+- `words --transcribe --model cohere-nano`: Cohere Transcribe 2 Nano (CohereLabs, Apache-2.0, 450M), always on CPU, so the accuracy of `cohere` no longer needs a free GPU. Because: on the 0.7.0 clips and scorer, dev set WER 1.83% (10 of 547) against 3.66% for faster-whisper small and 1.46% for the 2.1B model; held-out LibriSpeech 1.40% (3 of 214) against 7.48% and 1.40%; 15 of 16 held-out TTS takes with 0 errors, and the broken one flagged. RTF 0.125 to 0.184 on CPU. The command on three clips took 11 s against 10 s for the default (16 s on the first run). It detects the language inside but does not report it, and gives no confidence, so faster-whisper small stays the default. Its card says short clips under 4 s need `--lang`, and mixed-language speech is much weaker than on the 2.1B model.
+- `--model` names starting with "cohere" other than `cohere` and `cohere-nano` now exit 2. Before, any of them silently loaded the 2.1B model.
+
 ## 0.7.0 (2026-12-17)
 
 - `words --transcribe --model cohere`: Cohere Transcribe 2.0 (CohereLabs, Apache-2.0, 2.1B) as an optional GPU backend; faster-whisper small on CPU stays the default. Because: on the same clips, scored with `words`' own normaliser, dev set (15 LibriSpeech dev-clean utterances, 16 Chatterbox takes) WER 1.46% against 3.66%; held-out set (15 other LibriSpeech utterances, 16 Qwen3 takes) LibriSpeech WER 1.40% against 7.48%; on clean TTS takes 0 errors against 2 in 212 words. RTF 0.067 to 0.137 on an RTX 5060 Ti against 0.27 to 0.52 on CPU, 4.1 GB VRAM peak. On a runaway-stutter take it writes every repeated word (WER 10.2, all `repeated`) where faster-whisper glued them into one token; both flag it. It gives no language probability or log-prob, so WRONGLANG and the low-confidence UNSCORED stay faster-whisper only; `--lang` outside its 14 languages exits 2. Needs torch and transformers 5.27+ (`use_kernels=False`, since the hub kernel needs triton, absent on Windows).

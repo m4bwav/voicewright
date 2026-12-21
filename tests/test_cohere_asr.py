@@ -18,8 +18,11 @@ class CohereAsr(unittest.TestCase):
         self.old = vw.cohere_transcriber
         self.langs = []
 
-        def fake(lang=None):
+        self.nano = []
+
+        def fake(lang=None, nano=False):
             self.langs.append(lang)
+            self.nano.append(nano)
             return lambda p: {"text": "The dwarf hammered the anvil twice."}
         vw.cohere_transcriber = fake
 
@@ -27,16 +30,26 @@ class CohereAsr(unittest.TestCase):
         vw.cohere_transcriber = self.old
         self.t.cleanup()
 
-    def words(self, *extra):
+    def words(self, *extra, model="cohere"):
         write(self.d / "a.wav", burst_line(6))
         code, out = run("words", str(self.d / "a.wav"), "--text", "The dwarf hammered the anvil twice",
-                        "--transcribe", "--model", "cohere", "--json", *extra)
+                        "--transcribe", "--model", model, "--json", *extra)
         return code, json.loads(out.splitlines()[-1])
 
     def test_routes_to_cohere_and_passes(self):
         code, r = self.words("--lang", "en")
         self.assertEqual((code, r["status"], r["wer"]), (0, "PASS", 0.0))
-        self.assertEqual(self.langs, ["en"])
+        self.assertEqual((self.langs, self.nano), (["en"], [False]))
+
+    def test_nano_is_its_own_model(self):
+        code, r = self.words("--lang", "en", model="cohere-nano")
+        self.assertEqual((code, r["status"], self.nano), (0, "PASS", [True]))
+
+    def test_unknown_cohere_name_exits_2(self):
+        write(self.d / "c.wav", burst_line(6))
+        code, out = run("words", str(self.d / "c.wav"), "--text", "x", "--transcribe", "--model", "cohere-large")
+        self.assertEqual(code, 2)
+        self.assertIn("cohere-nano", out)
 
     def test_no_language_fields_never_wronglang(self):
         code, r = self.words("--lang", "de")

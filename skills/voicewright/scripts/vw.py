@@ -8,6 +8,8 @@ calibrated as stated in references/thresholds.md; a person's ear is the final te
 # (MIT, idea only: decide no-speech before ASR, so silence and DC offsets never reach a transcriber). Used by the no-speech gate.
 # harvestwright: coherelabs-cohere-transcribe-2.0 https://huggingface.co/CohereLabs/cohere-transcribe-2.0 model - 2026-12-17
 # (Apache-2.0 weights, written from the card's documented calls). Used by `words --model cohere` (cohere_transcriber).
+# harvestwright: coherelabs-cohere-transcribe-2.0-nano https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano model - 2026-12-21
+# (Apache-2.0 weights, the same calls). Used by `words --model cohere-nano`.
 # harvestwright: ishandutta2007-awesome-ai-meeting-notes https://github.com/ishandutta2007/Awesome-AI-Meeting-Notes tier - 2026-12-16
 # (its entry https://github.com/silverstein/minutes, MIT, idea only: count the words that carry the meaning apart from WER).
 # Used by the critical-word check in `words` and `takes`.

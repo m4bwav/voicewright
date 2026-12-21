@@ -1,4 +1,5 @@
 # harvestwright: coherelabs-cohere-transcribe-2.0 https://huggingface.co/CohereLabs/cohere-transcribe-2.0 model - 2026-12-17
+# harvestwright: coherelabs-cohere-transcribe-2.0-nano https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano model - 2026-12-21
 """--model cohere routing and its text-only results, with fakes: no torch, no download."""
 import json
 import sys

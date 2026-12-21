@@ -25,7 +25,7 @@ import urllib.request
 import wave
 from pathlib import Path
 
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 SCHEMA = 1
 MODEL_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_CAM++.onnx"
 MODEL_NAME = "wespeaker_en_voxceleb_CAM++.onnx"
@@ -916,9 +916,14 @@ def load_asr(path):
 
 def make_transcriber(model, lang=None):
     """faster-whisper on CPU, int8. Optional: imported only here. Returns path -> {text, language, ...}.
-    Tests replace this function, so no model is downloaded. `model` "cohere" picks cohere_transcriber."""
-    if model.lower().startswith("cohere"):
+    Tests replace this function, so no model is downloaded. `model` "cohere" and "cohere-nano" pick
+    cohere_transcriber."""
+    if model.lower() == "cohere-nano":
+        return cohere_transcriber(lang, nano=True)
+    if model.lower() == "cohere":
         return cohere_transcriber(lang)
+    if model.lower().startswith("cohere"):
+        die("--model %r is unknown: use cohere (GPU) or cohere-nano (CPU)" % model)
     try:
         from faster_whisper import WhisperModel
     except ImportError:
@@ -939,26 +944,29 @@ def make_transcriber(model, lang=None):
 
 # harvestwright: coherelabs-cohere-transcribe-2.0 https://huggingface.co/CohereLabs/cohere-transcribe-2.0 model - 2026-12-17
 # (Apache-2.0 weights; written from the card's documented transformers calls). Optional GPU backend for `words`.
+# cohere-nano, 2026-12-21: the 450M sibling, https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano, on CPU.
 COHERE_ASR = "CohereLabs/cohere-transcribe-2.0"
 COHERE_LANGS = {"ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh"}
 
 
-def cohere_transcriber(lang=None):
+def cohere_transcriber(lang=None, nano=False):
     """Cohere Transcribe 2.0 through transformers (5.27 or newer), on CUDA in bf16 when present (about 4.1 GB),
-    else CPU. It gives no language probability or log-prob, so WRONGLANG and the low-confidence UNSCORED need
+    else CPU. With nano, the 450M model, always on CPU so it never competes for a busy GPU. Either gives no language probability or log-prob, so WRONGLANG and the low-confidence UNSCORED need
     faster-whisper; with --lang it transcribes in that language. Returns path -> {text}."""
     code = (lang or "").lower().replace("_", "-").split("-")[0] or None
+    flag = "cohere-nano" if nano else "cohere"
     if code and code not in COHERE_LANGS:
-        die("--model cohere knows %s, not %r; use faster-whisper for it" % (" ".join(sorted(COHERE_LANGS)), lang))
+        die("--model %s knows %s, not %r; use faster-whisper for it" % (flag, " ".join(sorted(COHERE_LANGS)), lang))
     try:
         import numpy
         import torch
         from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
     except ImportError:
-        die("--model cohere needs torch and transformers 5.27+: pip install torch transformers accelerate")
-    cuda = torch.cuda.is_available()
-    proc = AutoProcessor.from_pretrained(COHERE_ASR)
-    m = AutoModelForSpeechSeq2Seq.from_pretrained(COHERE_ASR, device_map="cuda" if cuda else "cpu",
+        die("--model %s needs torch and transformers 5.27+: pip install torch transformers accelerate" % flag)
+    cuda = torch.cuda.is_available() and not nano
+    name = COHERE_ASR + ("-nano" if nano else "")
+    proc = AutoProcessor.from_pretrained(name)
+    m = AutoModelForSpeechSeq2Seq.from_pretrained(name, device_map="cuda" if cuda else "cpu",
                                                   dtype=torch.bfloat16 if cuda else torch.float32, use_kernels=False)
 
     def run(path):
@@ -1406,8 +1414,8 @@ def main(argv=None):
     s.add_argument("--asr", help="transcripts.json: clip name -> transcript")
     s.add_argument("--max", type=float, help="error cap for PASS (default wer_warn 0.15, starter value)")
     s.add_argument("--cer", action="store_true", help="characters instead of words (automatic for CJK text)")
-    s.add_argument("--transcribe", action="store_true", help="transcribe with faster-whisper or --model cohere (optional dependencies)")
-    s.add_argument("--model", default="small", help="faster-whisper model: tiny, base, small, ...; or cohere (Cohere Transcribe 2.0, GPU, 14 languages)")
+    s.add_argument("--transcribe", action="store_true", help="transcribe with faster-whisper or --model cohere-nano or cohere (optional dependencies)")
+    s.add_argument("--model", default="small", help="faster-whisper model: tiny, base, small, ...; cohere-nano (Cohere Transcribe 2 Nano, CPU, 14 languages); or cohere (the 2.1B model, GPU)")
     s.add_argument("--lang", help="expected language code, e.g. en; another detected language is WRONGLANG")
     s.add_argument("--critical", nargs="+", default=[], metavar="TERM",
                    help="names or terms that must be heard as often as written, in every line "

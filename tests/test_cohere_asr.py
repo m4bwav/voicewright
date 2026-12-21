@@ -63,6 +63,10 @@ class CohereAsr(unittest.TestCase):
                         "--lang", "hi")
         self.assertEqual(code, 2)
         self.assertIn("not 'hi'", out)
+        code, out = run("words", str(self.d / "b.wav"), "--text", "x y z", "--transcribe", "--model", "cohere-nano",
+                        "--lang", "hi")
+        self.assertEqual(code, 2)
+        self.assertIn("--model cohere-nano knows", out)
 
 
 if __name__ == "__main__":

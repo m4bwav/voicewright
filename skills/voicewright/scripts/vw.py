@@ -954,14 +954,15 @@ def cohere_transcriber(lang=None, nano=False):
     else CPU. With nano, the 450M model, always on CPU so it never competes for a busy GPU. Either gives no language probability or log-prob, so WRONGLANG and the low-confidence UNSCORED need
     faster-whisper; with --lang it transcribes in that language. Returns path -> {text}."""
     code = (lang or "").lower().replace("_", "-").split("-")[0] or None
+    flag = "cohere-nano" if nano else "cohere"
     if code and code not in COHERE_LANGS:
-        die("--model cohere knows %s, not %r; use faster-whisper for it" % (" ".join(sorted(COHERE_LANGS)), lang))
+        die("--model %s knows %s, not %r; use faster-whisper for it" % (flag, " ".join(sorted(COHERE_LANGS)), lang))
     try:
         import numpy
         import torch
         from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
     except ImportError:
-        die("--model cohere needs torch and transformers 5.27+: pip install torch transformers accelerate")
+        die("--model %s needs torch and transformers 5.27+: pip install torch transformers accelerate" % flag)
     cuda = torch.cuda.is_available() and not nano
     name = COHERE_ASR + ("-nano" if nano else "")
     proc = AutoProcessor.from_pretrained(name)

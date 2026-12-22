@@ -143,8 +143,8 @@ def speakable(text):
 
 
 # what a reader would still trip over; used by tests and by `vw.py say --check`
-LEFT = [r"\b[OΘΩ]\(", r"\d\s*:\s*\d", r"[×^µμΔ∆≥≤≠≈±↔→←√∞²³]", r"\d\s?(?:x|X)\b", r"\d\s?%",
-        r"\d\s?" + _U + r"(?![\w/])", r"(?<![\w.\-])\d+(?:\.\d+)?\s?[-–—]\s?\d", r"\b[vV]\d+\.\d", r"->|=>|>=|<=|!=",
+LEFT = [r"\b[OΘΩ]\([^()]*\)?", NUM + r"\s*:\s*" + NUM, r"[×^µμΔ∆≥≤≠≈±↔→←√∞²³]", NUM + r"\s?(?:x|X)\b", NUM + r"\s?%",
+        NUM + r"\s?" + _U + r"(?![\w/])", r"(?<![\w.\-])" + NUM + r"\s?[-–—]\s?" + NUM, r"\b[vV]\d+\.\d", r"->|=>|>=|<=|!=",
         r"(?<![\w/])(?:kPa|MPa|GHz|MHz|m/s)(?![\w/])", r"\w\^\w"]
 
 
@@ -175,7 +175,7 @@ def leftovers(text):
               if _clock_or_ratio(k) == k.group(0)]
     for p in LEFT:
         for m in re.finditer(p, text):
-            if p == r"\d\s*:\s*\d" and any(a <= m.start() < b for a, b in clocks):
+            if p == LEFT[1] and any(a <= m.start() < b for a, b in clocks):
                 continue  # a clock time reads fine
             out.append(m.group(0))
     return out

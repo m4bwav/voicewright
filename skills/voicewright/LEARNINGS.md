@@ -4,6 +4,14 @@ Procedural lessons for [SKILL.md](SKILL.md). Trigger and Hypothesis are required
 
 ## Active
 
+### L-013 · 2026-12-22 · `no-line-beats-the-next-line`: a guess by position hid a naming mismatch
+- Trigger: running the wiki examples, `words` failed a correct read of line 01 with the words of line 02; the script's id was `keeper_01`, the file's was read as `01`
+- Hypothesis: the fallback for scripts without ids also ran when ids were there and did not fit, so a wrong name looked like a bad read
+- Rule: when a lookup by id misses, say so; use a positional guess only when the data has no ids at all. Try every documented input format with a known-good example, not only the one the tests use
+- Evidence: `tests/test_script_match.py`, 16 of 19 fail on 0.9.0
+- Scope: skill
+- Status: new · helpful 0 · harmful 0 · last_confirmed 2026-12-22
+
 ### L-012 · 2026-12-22 · `calibrate-on-every-clip`: four clips a speaker hid the short lines
 - Trigger: thresholds.md said no same-speaker pair falls under 0.55; that was 156 pairs from four clips a speaker. All 1,089 clips of the same set give 2.7%, and 15% for lines under 2 s
 - Hypothesis: a few long clips a speaker leave out the short and odd ones that a game script is full of

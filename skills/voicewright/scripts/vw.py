@@ -14,8 +14,10 @@ calibrated as stated in references/thresholds.md; a person's ear is the final te
 # (its entry https://github.com/silverstein/minutes, MIT, idea only: count the words that carry the meaning apart from WER).
 # Used by the critical-word check in `words` and `takes`.
 import argparse
+import csv
 import array
 import hashlib
+import io
 import json
 import math
 import os
@@ -27,7 +29,7 @@ import urllib.request
 import wave
 from pathlib import Path
 
-VERSION = "0.9.0"
+VERSION = "0.9.1"
 SCHEMA = 1
 MODEL_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_CAM++.onnx"
 MODEL_NAME = "wespeaker_en_voxceleb_CAM++.onnx"
@@ -920,12 +922,48 @@ def clip_key(path):
     return None, stem, None
 
 
+def line_id(path, ids):
+    """Which of the script's ids a clip belongs to, or None: `<voice>_<id>_t<take>`, `<id>_t<take>` or `<id>`.
+    Voice and id may hold underscores themselves; 1 in the script fits 01 in the file name."""
+    stem = Path(path).stem
+    head, sep, take = stem.rpartition("_t")
+    names = ([head] if sep and take.isdigit() else []) + [stem]
+    for n in names:
+        fits = [k for k in ids if n == k or n.endswith("_" + k)]
+        if fits:
+            return max(fits, key=len)
+    for n in names:
+        last = n.rpartition("_")[2]
+        fits = [k for k in ids if k.isdigit() and last.isdigit() and int(k) == int(last)]
+        if len(fits) == 1:
+            return fits[0]
+    return None
+
+
+def csv_rows(p, raw):
+    rows = list(csv.DictReader(io.StringIO(raw, newline=""), delimiter="\t" if p.suffix.lower() == ".tsv" else ","))
+    if rows and "text" not in rows[0] and "target_s" not in rows[0]:
+        die("%s: the first row must name the columns, `text` among them" % p)
+    out = []
+    for r in rows:
+        r = {k: v for k, v in r.items() if k and v}
+        if "target_s" in r:
+            r["target_s"] = float(r["target_s"])
+        if "critical" in r:
+            r["critical"] = [x.strip() for x in r["critical"].split(";") if x.strip()]
+        out.append(r)
+    return out
+
+
 def load_lines(texts):
-    """--text: literal lines, a text file (one line per clip), or a line list (.json list of id/text/target_s, or
-    a dict id -> text). Returns (by_id, in_order)."""
+    """--text: literal lines, a text file (one line per clip), or a line list (.csv, .tsv or .json with id, text and
+    target_s, or a dict id -> text). Returns (by_id, in_order)."""
     if texts and len(texts) == 1 and Path(texts[0]).is_file():
         p = Path(texts[0])
-        raw = p.read_text(encoding="utf-8")
+        raw = p.read_text(encoding="utf-8-sig")
+        if p.suffix.lower() in (".csv", ".tsv"):
+            d = csv_rows(p, raw)
+            return {x["id"]: x for x in d if "id" in x}, d
         if p.suffix.lower() == ".json":
             d = json.loads(raw)
             if isinstance(d, dict):
@@ -937,12 +975,19 @@ def load_lines(texts):
 
 
 def line_for(path, i, by_id, order):
-    _, lid, _ = clip_key(path)
-    if lid in by_id:
+    """The clip's line in the script: by id; by position only in a script without ids. None when no id fits,
+    since the line at the same position would score the clip against other words."""
+    lid = line_id(path, by_id)
+    if lid is not None:
         return by_id[lid]
     if len(order) == 1:
         return order[0]
+    if by_id:
+        return None
     return order[i] if i < len(order) else {}
+
+
+NO_LINE = "no id in the script fits this name; want <voice>_<id>_t<take>"
 
 
 def voiced_seconds(pcm, sr):
@@ -1155,6 +1200,8 @@ def cmd_say(a):
     from speakable import speakable, leftovers
     if a.lines:
         f = Path(a.lines)
+        if f.suffix.lower() != ".json":
+            die("say --lines rewrites a .json line list, not %s" % f.name)
         rows = json.loads(f.read_text(encoding="utf-8"))
         bad = 0
         for r in rows:
@@ -1194,9 +1241,14 @@ def cmd_words(a):
     cap = T["wer_warn"] if a.max is None else a.max
     bad = 0
     for i, p in enumerate(a.clips):
+        line = line_for(p, i, by_id, order)
+        if line is None:
+            bad += 1
+            print(json.dumps({"file": str(p), "status": "NO-LINE"}) if a.json else "NO-LINE %s  %s" % (p, NO_LINE))
+            continue
         if tr and not no_speech(speech_seconds(*read_pcm(p))):
             asr[Path(p).stem] = tr(p)
-        r = word_row(p, line_for(p, i, by_id, order), asr, cap, a.cer, a.lang, not a.no_critical, a.critical)
+        r = word_row(p, line, asr, cap, a.cer, a.lang, not a.no_critical, a.critical)
         bad += r["status"] in ("CHECK", "WRONGLANG")
         if a.json:
             print(json.dumps(r, ensure_ascii=False))
@@ -1254,12 +1306,12 @@ def cmd_takes(a):
     if not v:
         die("no voice %s" % a.voice)
     by_id, order = load_lines(a.text)
-    if a.targets:
-        by_id.update(load_lines([a.targets])[0])
+    targets = load_lines([a.targets])[0] if a.targets else {}
     asr = load_asr(a.asr)
     groups = {}
     for i, p in enumerate(a.takes):
-        groups.setdefault(clip_key(p)[1] if clip_key(p)[2] is not None else "line", []).append((i, p))
+        lid = line_id(p, by_id) or line_id(p, targets)
+        groups.setdefault(lid or (clip_key(p)[1] if clip_key(p)[2] is not None else "line"), []).append((i, p))
     ctx, ref = None, None
     refs = voice_clips(f, v)
     if refs and not a.no_sim:
@@ -1271,18 +1323,20 @@ def cmd_takes(a):
         rows = []
         for i, p in items:
             line = line_for(p, i, by_id, order)
-            r = word_row(p, line, asr, a.max, False, critical=not a.no_critical)
+            r = word_row(p, line or {}, asr, a.max, False, critical=not a.no_critical)
             pcm, sr = read_pcm(p)
             m = measure_clip(pcm, sr)
             e, w = judge(m)
             r["drop"] = ["measure: " + x for x in e + w if x.startswith(HARD)]
             r["listen"] = [x for x in w if not x.startswith(HARD)]
+            if line is None:
+                r["drop"].append(NO_LINE)
             if r.get("status") == "CHECK" and not r.get("no_speech"):
                 if r["wer"] > a.max:
                     r["drop"].append("wer %.3f over %.2f" % (r["wer"], a.max))
                 if r.get("critical"):
                     r["drop"].append("critical words (script>heard): %s" % critical_text(r["critical"]))
-            target = a.target_s or line.get("target_s")
+            target = a.target_s or targets.get(line_id(p, targets), {}).get("target_s") or (line or {}).get("target_s")
             r["fit"], hint = fit(r["seconds"], target, a.tol)
             if r["fit"] not in (None, "fits"):
                 r["drop"].append("%s for %.2f s: %s" % (r["fit"], target, hint))
@@ -1447,7 +1501,7 @@ def main(argv=None):
     s.add_argument("--dest", required=True)
     s.add_argument("--short", action="store_true", help="for clips under about 3 s")
     s.set_defaults(fn=cmd_finish)
-    s = sp.add_parser("say", help="spoken form of notation (O(n), 8:1, 5 um, 26x, v2.1) for the say field")
+    s = sp.add_parser("say", help="spoken form of notation (O(n), 8:1, 5 kg, 26x, v2.1) for the say field")
     s.add_argument("text", nargs="*")
     s.add_argument("--lines", help="line list JSON: fill each missing `say` from `text`")
     s.add_argument("--force", action="store_true", help="with --lines, rewrite `say` even where set")
@@ -1455,7 +1509,7 @@ def main(argv=None):
     s.set_defaults(fn=cmd_say)
     s = sp.add_parser("words", help="WER or CER of ASR transcripts against the script, and pace")
     s.add_argument("clips", nargs="+")
-    s.add_argument("--text", nargs="+", required=True, help="lines, a text file, or a line list .json")
+    s.add_argument("--text", nargs="+", required=True, help="lines, a text file, or a line list (.json, .csv, .tsv)")
     s.add_argument("--asr", help="transcripts.json: clip name -> transcript")
     s.add_argument("--max", type=float, help="error cap for PASS (default wer_warn 0.15, starter value)")
     s.add_argument("--cer", action="store_true", help="characters instead of words (automatic for CJK text)")
@@ -1473,13 +1527,13 @@ def main(argv=None):
     s.add_argument("bible")
     s.add_argument("voice")
     s.add_argument("takes", nargs="+")
-    s.add_argument("--text", nargs="+", default=[], help="lines, a text file, or a line list .json")
+    s.add_argument("--text", nargs="+", default=[], help="lines, a text file, or a line list (.json, .csv, .tsv)")
     s.add_argument("--asr")
     s.add_argument("--max", type=float, default=0.05)
     s.add_argument("--band", type=float, default=0.2, help="pace band around the median without transcripts")
     s.add_argument("--no-critical", action="store_true", help="do not drop a take for a wrong number, negation or listed term")
     s.add_argument("--target-s", type=float, help="target length in seconds for every line")
-    s.add_argument("--targets", help="line list .json with per-line target_s")
+    s.add_argument("--targets", help="line list with id and target_s")
     s.add_argument("--tol", type=float, default=0.1)
     s.add_argument("--keep", type=int, default=2)
     s.add_argument("--no-sim", action="store_true", help="skip speaker similarity")

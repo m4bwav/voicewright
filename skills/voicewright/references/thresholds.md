@@ -4,28 +4,27 @@ Heuristics, not verdicts. A person's ear decides.
 
 ## Identity: CAM++ cosine (`cast`, `library`, `line`)
 
-Calibrated 2026-11-04 on Mini LibriSpeech dev-clean-2 (CC BY 4.0): 26 real speakers, 4 clips each, median 8 s, single-clip pairs.
+Measured on Mini LibriSpeech dev-clean-2 (CC BY 4.0), 26 real speakers, clip against clip: all 1,089 clips, 2026-12-22. Shares are averaged over speakers. The first run (2026-11-04, four clips a speaker) was too kind: it had no same-speaker pair under 0.55.
 
-| pairs | p1 | p5 | median | p95 | p99 | extreme |
-|---|---|---|---|---|---|---|
-| same speaker (156) | 0.594 | 0.660 | 0.818 | 0.926 | 0.938 | min 0.569 |
-| different speakers (5,200) | -0.085 | -0.025 | 0.133 | 0.366 | 0.464 | max 0.625 |
+| pairs | p1 | p5 | median | p95 | p99 | extreme | 0.45 | 0.55 |
+|---|---|---|---|---|---|---|---|---|
+| same speaker | 0.481 | 0.573 | 0.761 | | | min 0.186 | 0.5% under it | 2.7% under it |
+| different speakers | | | 0.128 | 0.342 | 0.431 | max 0.632 | 1.1% reach it | 0.1% reach it |
 
-- `cast_fail` and `library_fail` 0.55: 0% of same-speaker pairs fell below it; 0.06% of different-speaker pairs reached it.
-- `cast_warn` 0.45: 1.4% of different-speaker pairs reach it. A warning means listen.
-- `line_floor` 0.55. With 5 or more lines, the bar rises to the batch's mean minus 2 SD.
+Short lines score low by themselves. Against a reference of 6 s or more, the right speaker falls under 0.55 in 15% of lines under 2 s, 4% at 2 to 3 s, 2% at 3 to 4 s, and 0.5% or less above 4 s.
 
-Generated voices, one listener, 2026-11-04: Mark heard six Qwen3 dwarf clone lines as one person, including one at 0.350 that the check flagged. So DRIFT below the bar on a generated line means listen, not reject. The floor is unchanged: one take and one listener do not recalibrate it.
+- `cast` and `library`: FAIL at `cast_fail` and `library_fail` 0.55, a warning at `cast_warn` 0.45, which means listen.
+- `line` says DRIFT when another voice of the bible is nearer, or under `line_low` 0.45. A voice alone in its bible needs `line_floor` 0.55. Speaker models compare well and judge badly at a limit: in SpeakerSleuth (arXiv 2601.04029) they picked the right one of three in 83 to 99% of cases, and told consistent from inconsistent dialogues at a limit in 52 to 65%. On the clips above, bible of 4, before and after 0.9.0: good lines flagged 2.7% and 0.5%, swapped voices missed 0.1% and under 0.01%, voices from outside the bible missed 0.1% and 1%. On 100 generated clips (five engines, four invented voices): 5 good ones flagged before and none after, 2 of 300 swaps missed before and none after.
+- `LISTEN:LOW` marks a passing line under 0.55 or, from 6 lines on, more than 2 SD below the batch's mean. That batch bar said DRIFT before 0.9.0 and failed 47% of good batches of 10 and 87% of 30, since every batch has a lowest line. Now 4% and 11% fail. In 90 generated lines it marked 6, all in the right voice, 3 of them with garbled words.
+- A voice that scores 0.55 or more against the one checked, or has no reference clip, is named and left out of the comparison. Run `cast`.
 
-`line` also prints `LISTEN:` warnings that never change the exit code: `PITCH` over 4 semitones from the reference, and `SLOW` or `FAST` outside 1.5 to 4.5 words per second, using `text` from the `.json` beside the clip. Starter values, uncalibrated, set from the lab's runaway line (+11.6 semitones, 1.3 words per second).
+`line` also prints `LISTEN:PITCH` over 4 semitones from the reference, and `LISTEN:SLOW` or `LISTEN:FAST` outside 1.5 to 4.5 words per second, using `text` from the `.json` beside the clip. Starter values, uncalibrated, set from the lab's runaway line (+11.6 semitones, 1.3 words per second). No `LISTEN` mark changes the exit code.
 
-Generated voices, measured 2026-11-05 on three engines, 66 short clips of four invented voices, line against line (88 same-voice pairs, 362 different): same median 0.736, min 0.457, 11% under 0.55; different median 0.153, p95 0.431, 0.3% at 0.55 or over. So `cast_fail` holds on generated voices. `line_floor` over-flags them, and by engine: 0% under it for Chatterbox, 21% and 38% for VoxCPM2, so compare a generated line within its engine and listen. No threshold changed. "Same voice" here means cloned from one reference; only a few were heard.
+Generated voices, line against line (2026-11-05, three engines, 66 short clips of four invented voices): same median 0.736, min 0.457, 11% under 0.55; different p95 0.431, 0.3% at 0.55 or over, so `cast_fail` holds for them. One listener heard six Qwen3 dwarf lines as one person, one of them at 0.350. So DRIFT on a generated line means listen, not reject.
 
-VIPBench data is CC BY-NC 4.0 per its dataset card (read 2026-11-06); no threshold here comes from it.
+Why a person's ear still decides: VIPBench (Tang and Groh, arXiv 2611.05638), 124,876 judgments from 1,290 listeners, mostly unfamiliar with the speakers. They said "different" to 41% of real-against-clone pairs of one speaker, but also to 31% of real-against-real pairs, and "same" to 26% of different speakers. One listener's "not the same" is weak evidence alone; ask more than once. No model explained more than 61% of what listeners agree on, and the paper recommends no fixed cut-off. Its data is CC BY-NC, so no threshold here comes from it.
 
-Why a person's ear still decides: VIPBench (Tang and Groh, arXiv 2611.05638, read 2026-11-06), 124,876 same-or-different judgments from 1,290 listeners, mostly unfamiliar with the speakers. Listeners said "different" to 41% of real-against-clone same-speaker responses, but also to 31% of real-against-real ones, and "same" to 26% of different-speaker real pairs. So the clone penalty is about 10 points, and a single listener's "not the same" is weak evidence alone; ask more than once. No model reached the noise ceiling (best 61% of explainable variance), and the paper recommends no fixed cosine cut-off. CAM++ was not among its eleven models, and nearly all clones came from one engine (Cartesia Sonic 3), so none of these numbers transfers to ours. No threshold changed.
-
-Limits for the first table: clean read English speech of real people, not TTS, not acted, not short lines. Clones can fool speaker models, so a pass never proves a voice is good or right. Use one model only; scores do not transfer to other models. Thresholds on generated voices: see the lab note in `ai-docs/research/`.
+Limits of the table: clean read English of real people, not TTS, not acted. Clones can fool speaker models, so a pass never proves a voice is good or right. Use one model only; scores do not transfer to another.
 
 ## Clip faults (`measure`)
 

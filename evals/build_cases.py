@@ -95,6 +95,9 @@ def scaffold(kind):
     return head + 'python3 "$VW_REPO/skills/voicewright/evals/fixtures/make_fixture.py" %s\n' % kind
 
 
+HOLDOUT = {"noisy-take"}  # never tuned on; stays unread when a tune looks at the other cases
+
+
 def main():
     root = Path("evals/cases")
     index = Path("skills/voicewright/evals/evals.json")
@@ -110,7 +113,7 @@ def main():
         if scaf:
             write_lf(d / "case.yaml", 'schema_version: "1.1"\nname: %s\ncontext:\n  scaffold_script: fixture.sh\n' % cid)
             write_lf(d / "fixture.sh", scaffold(scaf))
-        action[cid] = {"id": cid, "kind": "action", "prompt": prompt, "max_turns": 25, "allowed_tools": ["Read", "Glob", "Grep", "Skill", "Bash", "Write", "Edit"], **evidence(graders), **({"fixture": scaf} if scaf else {})}
+        action[cid] = {"id": cid, "kind": "action", "prompt": prompt, "max_turns": 25, "allowed_tools": ["Read", "Glob", "Grep", "Skill", "Bash", "Write", "Edit"], **evidence(graders), **({"fixture": scaf} if scaf else {}), **({"holdout": True} if cid in HOLDOUT else {})}
     data["evals"] = [action.get(c["id"], c) for c in data["evals"]]
     data["_format"] = "evergreen-test. Action cases and their folders are written by evals/build_cases.py; trigger and decoy folders by evergreen.py eval-export --out evals/cases."
     write_lf(index, json.dumps(data, indent=2, ensure_ascii=False) + "\n")

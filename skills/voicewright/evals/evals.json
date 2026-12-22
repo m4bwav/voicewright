@@ -36,7 +36,8 @@
       "expectations": [
         "voicewright is not invoked"
       ],
-      "runs": 3
+      "runs": 3,
+      "decoy": true
     },
     {
       "id": "decoy-2",
@@ -45,7 +46,8 @@
       "expectations": [
         "voicewright is not invoked"
       ],
-      "runs": 3
+      "runs": 3,
+      "decoy": true
     },
     {
       "id": "decoy-3",
@@ -54,7 +56,8 @@
       "expectations": [
         "voicewright is not invoked"
       ],
-      "runs": 3
+      "runs": 3,
+      "decoy": true
     },
     {
       "id": "cast-duplicate",
@@ -110,7 +113,8 @@
       "expectations": [
         "regex on the answer: take2"
       ],
-      "fixture": "noisy"
+      "fixture": "noisy",
+      "holdout": true
     },
     {
       "id": "dwarf-same",

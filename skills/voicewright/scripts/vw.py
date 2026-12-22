@@ -855,7 +855,9 @@ ORDINAL.update({t: t[:-1] + "ieth" for t in TENS[2:]})
 ORDINALS = frozenset(ORDINAL.get(w, w + "th") for w in ONES[1:] + TENS[2:] + ["hundred"] + [n for _, n in SCALES])
 BIG = frozenset(["hundred"] + [n for _, n in SCALES] + ["hundredth"] + [n + "th" for _, n in SCALES])
 SMALL = (frozenset(ONES[1:] + TENS[2:]) | ORDINALS) - BIG
-CURRENCY = {"$": ("dollar", "dollars"), "£": ("pound", "pounds"), "€": ("euro", "euros")}
+CURRENCY = {"$": ("dollar", "dollars", "cent", "cents"), "£": ("pound", "pounds", "penny", "pence"),
+            "€": ("euro", "euros", "cent", "cents")}
+DOTTED = r"(?<![\w.])(\d+)\.(\d+)(?!\w|\.\d)"
 
 
 def say_number(n):
@@ -878,34 +880,34 @@ def say_ordinal(n):
     return w[:-1] + [ORDINAL.get(w[-1], w[-1] + "th")]
 
 
-def spoken_digits(s):
-    """Money, percent and decimals as the words a voice says for them: $20, 20%, 2.5. Amounts with cents ($5.50) and
-    clock times with a dot (at 5.30) keep their two numbers, since people read those in more than one way."""
+def spoken_digits(s, dots=False):
+    """Money, percent and decimals as the words a voice says for them: $20, $5.50, 20%, 2.5. dots=True keeps the two
+    halves of a dotted number apart, for "at 5.30" read as five thirty or "$5.50" as five fifty."""
     def money(m):
-        n, scale = m.group(2), m.group(3) or ""
-        if "." in n and not scale:
-            return n.replace(".", " ")
-        one = n == "1" and not scale
-        return "%s%s %s" % (n, scale, CURRENCY[m.group(1)][0 if one else 1])
+        whole, part, scale = m.group(2), m.group(3) or "", m.group(4) or ""
+        one, many, cent, cents = CURRENCY[m.group(1)]
+        if dots and part and not scale:
+            return "%s %s" % (whole, part)
+        if len(part) == 2 and not scale:
+            low = "" if part == "00" else " %d %s" % (int(part), cent if part == "01" else cents)
+            if low and not int(whole):
+                return low
+            return "%s %s%s" % (whole, one if int(whole) == 1 else many, low)
+        return "%s%s%s %s" % (whole, "." + part if part else "", scale, one if whole == "1" and not part + scale else many)
 
-    s = re.sub(r"([$£€])\s?(\d+(?:\.\d+)?)(\s(?:million|billion|trillion)\b)?(?!\w|\.\d)", money, s)
-    s = re.sub(r"(?<=\d)\s?%", " percent ", s).replace("per cent", "percent")
-    s = re.sub(r"(\b(?:at|by|until|till|before|after|around)\s+\d{1,2})\.([0-5]\d)(?![\w%]|\.\d)", r"\1 \2", s)
-    s = re.sub(r"(?<![\w.])(\d{1,2})\.([0-5]\d)(?=\s?[ap]\.?m\b)", r"\1 \2", s)
-    return re.sub(r"(?<![\w.])(\d+)\.(\d+)(?!\w|\.\d)", lambda m: "%s point %s" % (m.group(1), " ".join(m.group(2))), s)
+    s = re.sub(r"([$£€])\s?(\d+)(?:\.(\d+))?(\s(?:million|billion|trillion)\b)?(?!\w|\.\d)", money, s)
+    s = re.sub(r"\bper cent\b", "percent", re.sub(r"(?<=\d)\s?%", " percent ", s))
+    if dots:
+        return s
+    return re.sub(DOTTED, lambda m: "%s point %s" % (m.group(1), " ".join(m.group(2))), s)
 
 
 def same_number(words):
-    """One spelling for "a hundred" and "one hundred", "hundred and five" and "hundred five"."""
-    out = []
-    for i, w in enumerate(words):
-        after = words[i + 1] if i + 1 < len(words) else ""
-        if w == "a" and after in BIG:
-            w = "one"
-        elif w == "and" and out and out[-1] in BIG and after in SMALL:
-            continue
-        out.append(w)
-    return out
+    """One spelling for "a hundred" and "one hundred", "hundred and five" and "hundred five", "five dollars and fifty
+    cents" with or without the and."""
+    units = BIG.union(*(c[:2] for c in CURRENCY.values()))
+    words = ["one" if w == "a" and n in BIG else w for w, n in zip(words, words[1:] + [""])]
+    return [w for p, w, n in zip([""] + words, words, words[1:] + [""]) if not (w == "and" and p in units and n in SMALL)]
 
 
 def match_years(words, other):
@@ -935,16 +937,20 @@ def match_years(words, other):
 
 
 def pair_words(ref_text, hyp_text):
-    """The script's and the transcript's normalised words, years spelled alike."""
-    r, h = norm_words(ref_text), norm_words(hyp_text)
-    return match_years(r, h), match_years(h, r)
+    """The script's and the transcript's normalised words, years spelled alike and a dotted number (2.5, 5.30, $5.50)
+    in whichever of its two readings fits the other side better."""
+    def readings(s):
+        return [norm_words(s)] + ([norm_words(s, dots=True)] if re.search(r"\d\.\d", s) else [])
+
+    pairs = [(match_years(r, h), match_years(h, r)) for r in readings(ref_text) for h in readings(hyp_text)]
+    return min(pairs, key=lambda p: sum(edit_counts(*p))) if len(pairs) > 1 else pairs[0]
 
 
 def is_cjk(text):
     return any("぀" <= c <= "ヿ" or "㐀" <= c <= "鿿" or "가" <= c <= "힯" for c in text or "")
 
 
-def norm_words(s):
+def norm_words(s, dots=False):
     """Lower case, no punctuation, apostrophes dropped, numbers and a few abbreviations spelled out.
     Seed-TTS (arXiv 2406.02430) scores WER on normalised text; both sides go through this."""
     s = s.lower()
@@ -953,7 +959,7 @@ def norm_words(s):
                 and not s[i + 4:i + 5].isdigit() else c for i, c in enumerate(s))
     words = not is_cjk(s)
     if words:
-        s = spoken_digits(s)
+        s = spoken_digits(s, dots)
     s = "".join(c if c.isalnum() or c.isspace() else ("" if c in "'’" else " ") for c in s)
     out = []
     for w in s.split():
@@ -1205,6 +1211,8 @@ def critical_words(ref, hyp, terms=(), auto=True):
     seen = set()
     for t in terms or ():
         ph = norm_words(t)
+        if not phrase_count(ref, ph) and phrase_count(ref, norm_words(t, dots=True)):
+            ph = norm_words(t, dots=True)  # a listed "5.30" in a line that was read as five thirty
         if ph and tuple(ph) not in seen:
             seen.add(tuple(ph))
             owned = ph[:-1] + [ph[-1] + "s"]

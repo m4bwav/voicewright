@@ -18,6 +18,7 @@ import csv
 import array
 import hashlib
 import io
+import itertools
 import json
 import math
 import os
@@ -844,132 +845,132 @@ TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
 ABBR = {"mr": "mister", "mrs": "missus", "ms": "miz", "dr": "doctor", "st": "saint", "vs": "versus", "etc": "etcetera"}
 
 
-# Numbers as a transcriber writes them against numbers as a voice says them: say_ordinal, spoken_digits,
-# same_number, match_years.
+# Numbers as a transcriber writes them against numbers as a voice says them: readings, spoken_items, pair_words.
 # harvestwright: minimax-audio-tools https://github.com/MiniMax-AI/audio-tools tier - 2026-12-22
 # (its num2words folder is LGPL: only the list of forms, cardinal, ordinal, year and money, was used, no code.)
 SCALES = [(1000, "thousand"), (10 ** 6, "million"), (10 ** 9, "billion"), (10 ** 12, "trillion")]
 ORDINAL = {"one": "first", "two": "second", "three": "third", "five": "fifth", "eight": "eighth", "nine": "ninth",
            "twelve": "twelfth"}
 ORDINAL.update({t: t[:-1] + "ieth" for t in TENS[2:]})
-ORDINALS = frozenset(ORDINAL.get(w, w + "th") for w in ONES[1:] + TENS[2:] + ["hundred"] + [n for _, n in SCALES])
-BIG = frozenset(["hundred"] + [n for _, n in SCALES] + ["hundredth"] + [n + "th" for _, n in SCALES])
-SMALL = (frozenset(ONES[1:] + TENS[2:]) | ORDINALS) - BIG
+BIG = ["hundred"] + [n for _, n in SCALES]
 CURRENCY = {"$": ("dollar", "dollars", "cent", "cents"), "£": ("pound", "pounds", "penny", "pence"),
             "€": ("euro", "euros", "cent", "cents")}
-DOTTED = r"(?<![\w.])(\d+)\.(\d+)(?!\w|\.\d)"
+# $20, $5.50, $2 million; 2.5, 5.30; 105, 3rd
+NUMERAL = re.compile(r"([$£€])\s?([0-9]+)(?:\.([0-9]+))?(\s(?:thousand|million|billion|trillion)\b)?(?!\w|\.[0-9])"
+                     r"|(?<![\w.])([0-9]+)\.([0-9]+)(?!\w|\.[0-9])"
+                     r"|(?<!\w)([0-9]{1,15})(st|nd|rd|th)?(?!\w)")
 
 
-def say_number(n):
-    """0 to 999 trillion as words; larger numbers stay digits."""
+def say_number(n, link=()):
+    """0 to 999 trillion as words; larger numbers stay digits. link=("and",) gives one hundred and five."""
     if n < 20:
         return [ONES[n]]
     if n < 100:
         return [TENS[n // 10]] + ([ONES[n % 10]] if n % 10 else [])
-    if n < 1000:
-        return [ONES[n // 100], "hundred"] + (say_number(n % 100) if n % 100 else [])
-    for size, name in SCALES:
-        if size <= n < size * 1000:
-            return say_number(n // size) + [name] + (say_number(n % size) if n % size else [])
+    for size, name in [(100, "hundred")] + SCALES:
+        if n < 1000 or size <= n < size * 1000 and size > 100:
+            low = n % size
+            return say_number(n // size, link) + [name] + (list(link if low < 100 else ()) + say_number(low, link) if low else [])
     return [str(n)]
 
 
-def say_ordinal(n):
-    """3 as third, 21 as twenty first."""
-    w = say_number(n)
-    return w[:-1] + [ORDINAL.get(w[-1], w[-1] + "th")]
-
-
-def spoken_digits(s, dots=False):
-    """Money, percent and decimals as the words a voice says for them: $20, $5.50, 20%, 2.5. dots=True keeps the two
-    halves of a dotted number apart, for "at 5.30" read as five thirty or "$5.50" as five fifty."""
-    def money(m):
-        whole, part, scale = m.group(2), m.group(3) or "", m.group(4) or ""
-        one, many, cent, cents = CURRENCY[m.group(1)]
-        if dots and part and not scale:
-            return "%s %s" % (whole, part)
-        if len(part) == 2 and not scale:
-            low = "" if part == "00" else " %d %s" % (int(part), cent if part == "01" else cents)
-            if low and not int(whole):
-                return low
-            return "%s %s%s" % (whole, one if int(whole) == 1 else many, low)
-        return "%s%s%s %s" % (whole, "." + part if part else "", scale, one if whole == "1" and not part + scale else many)
-
-    s = re.sub(r"([$£€])\s?(\d+)(?:\.(\d+))?(\s(?:million|billion|trillion)\b)?(?!\w|\.\d)", money, s)
-    s = re.sub(r"\bper cent\b", "percent", re.sub(r"(?<=\d)\s?%", " percent ", s))
-    if dots:
-        return s
-    return re.sub(DOTTED, lambda m: "%s point %s" % (m.group(1), " ".join(m.group(2))), s)
-
-
-def same_number(words):
-    """One spelling for "a hundred" and "one hundred", "hundred and five" and "hundred five", "five dollars and fifty
-    cents" with or without the and."""
-    units = BIG.union(*(c[:2] for c in CURRENCY.values()))
-    words = ["one" if w == "a" and n in BIG else w for w, n in zip(words, words[1:] + [""])]
-    return [w for p, w, n in zip([""] + words, words, words[1:] + [""]) if not (w == "and" and p in units and n in SMALL)]
-
-
-def match_years(words, other):
-    """Years said in pairs ("nineteen eighty seven", "nineteen oh five") in the words other holds for 1987 or 1905.
-    Only where other has that number, so a stutter ("twelve twelve") stays a repeated word."""
-    out, i = [], 0
-    while i < len(words):
-        w = words[i]
-        if w in ONES[11:20] or w == "twenty":
-            rest = words[i + 1:i + 4] + ["", "", ""]
-            low, used = 0, 2
-            if rest[0] == "oh" and rest[1] in ONES[1:10]:
-                low = ONES.index(rest[1])
-            elif rest[0] in ONES[10:]:
-                low, used = ONES.index(rest[0]), 1
-            elif rest[0] in TENS[2:]:
-                one = rest[1] in ONES[1:10]
-                low, used = TENS.index(rest[0]) * 10 + (ONES.index(rest[1]) if one else 0), 2 if one else 1
-            year = say_number((20 if w == "twenty" else ONES.index(w)) * 100 + low)
-            if low and rest[used] not in BIG and phrase_count(other, year):
-                out += year
-                i += 1 + used
-                continue
-        out.append(w)
-        i += 1
+def cardinals(n):
+    """The ways to say a whole number: plain first, then with "and" (everywhere, or only the last), with "a" for one, as a
+    year in pairs."""
+    plain, linked = say_number(n), say_number(n, ("and",))
+    last = len(linked) - 1 - linked[::-1].index("and") if "and" in linked else 0
+    out = [plain, linked, [w for i, w in enumerate(linked) if w != "and" or i == last]]
+    out += [["a"] + w[1:] for w in out if w[0] == "one" and w[1:2] and w[1] in BIG]
+    if 1100 < n < 2100 and n % 100:
+        low = n % 100
+        out.append(say_number(n // 100) + (["oh"] if low < 10 else []) + say_number(low))
     return out
 
 
-def pair_words(ref_text, hyp_text):
-    """The script's and the transcript's normalised words, years spelled alike and a dotted number (2.5, 5.30, $5.50)
-    in whichever of its two readings fits the other side better."""
-    def readings(s):
-        return [norm_words(s)] + ([norm_words(s, dots=True)] if re.search(r"\d\.\d", s) else [])
-
-    pairs = [(match_years(r, h), match_years(h, r)) for r in readings(ref_text) for h in readings(hyp_text)]
-    return min(pairs, key=lambda p: sum(edit_counts(*p))) if len(pairs) > 1 else pairs[0]
+def readings(m, dots=False):
+    """Every way to say one written number, a list of words each; the first is the default. dots=True puts first the
+    reading of 5.30 or $5.50 that leaves the dot out (five thirty, five fifty)."""
+    sign, whole, part, scale, left, right, n, suffix = m.groups()
+    if n:
+        if suffix:
+            return [w[:-1] + [ORDINAL.get(w[-1], w[-1] + "th")] for w in cardinals(int(n))]
+        out = cardinals(int(n))
+        if n[0] == "0" and len(n) > 1:  # 05, 007: digit by digit
+            out += [[z if c == "0" else ONES[int(c)] for c in n] for z in ("zero", "oh")]
+        return out
+    if left:
+        out = [w + ["point"] + [ONES[int(c)] for c in right] for w in cardinals(int(left))]
+        after = [say_number(int(right))] + ([["oh", ONES[int(right[1])]]] if len(right) == 2 and right[0] == "0" else [])
+        split = [say_number(int(left)) + w for w in after]
+        return split + out if dots else out + split
+    one, many, cent, cents = CURRENCY[sign]
+    if scale or len(part or "") != 2:
+        frac = ["point"] + [ONES[int(c)] for c in part] if part else []
+        unit = [scale.strip()] if scale else []
+        return [w + frac + unit + [one if whole == "1" and not part and not scale else many] for w in cardinals(int(whole))]
+    units = [w + [one if int(whole) == 1 else many] for w in cardinals(int(whole))]
+    if part == "00":
+        return units
+    low = say_number(int(part)) + [cent if part == "01" else cents]
+    out = [w + low for w in units] + [w + ["and"] + low for w in units] if int(whole) else [low, ["zero", many] + low]
+    split = [say_number(int(whole)) + say_number(int(part))]
+    return split + out if dots else out + split
 
 
 def is_cjk(text):
     return any("぀" <= c <= "ヿ" or "㐀" <= c <= "鿿" or "가" <= c <= "힯" for c in text or "")
 
 
-def norm_words(s, dots=False):
-    """Lower case, no punctuation, apostrophes dropped, numbers and a few abbreviations spelled out.
-    Seed-TTS (arXiv 2406.02430) scores WER on normalised text; both sides go through this."""
+def spoken_items(s, dots=False):
+    """The line as normalised words, each written number as the list of its readings."""
     s = s.lower()
     # "1,500" is one number: drop a comma that sits between a digit and a group of three digits
     s = "".join("" if c == "," and 0 < i < len(s) - 3 and s[i - 1].isdigit() and s[i + 1:i + 4].isdigit()
                 and not s[i + 4:i + 5].isdigit() else c for i, c in enumerate(s))
-    words = not is_cjk(s)
-    if words:
-        s = spoken_digits(s, dots)
-    s = "".join(c if c.isalnum() or c.isspace() else ("" if c in "'’" else " ") for c in s)
-    out = []
-    for w in s.split():
-        if w.isdigit() and w.isascii():
-            out += say_number(int(w))
-        elif words and re.fullmatch(r"[0-9]{1,15}(?:st|nd|rd|th)", w):
-            out += say_ordinal(int(w[:-2]))
-        else:
-            out.append(ABBR.get(w, w))
-    return same_number(out) if words else out
+
+    def words(t):
+        t = "".join(c if c.isalnum() or c.isspace() else ("" if c in "'’" else " ") for c in t)
+        return [x for w in t.split() for x in (say_number(int(w)) if w.isdigit() and w.isascii() else [ABBR.get(w, w)])]
+
+    if is_cjk(s):
+        return words(s)
+    s = re.sub(r"\bper cent\b", "percent", re.sub(r"(?<=\d)\s?%", " percent ", s))
+    out, at = [], 0
+    for m in NUMERAL.finditer(s):
+        out += words(s[at:m.start()]) + [readings(m, dots)]
+        at = m.end()
+    return out + words(s[at:])
+
+
+def norm_words(s, dots=False):
+    """Lower case, no punctuation, apostrophes dropped, numbers and a few abbreviations spelled out.
+    Seed-TTS (arXiv 2406.02430) scores WER on normalised text; both sides go through this."""
+    return [w for x in spoken_items(s, dots) for w in (x[0] if isinstance(x, list) else [x])]
+
+
+def pair_words(ref_text, hyp_text):
+    """The script's and the transcript's normalised words. A number written in digits takes the reading that the
+    other side has in words ("one hundred and five", "nineteen eighty seven"), else its default; words stay as they
+    are, so a lost "and" is still a lost word."""
+    def pair(sides):
+        said = [[None if isinstance(x, list) else x for x in items] for items in sides]
+        out = []
+        for items in sides:
+            line = []
+            for x in items:
+                if isinstance(x, list):
+                    fits = [w for w in x if any(phrase_count(t, w) for t in said)]
+                    x = max(fits, key=len) if fits else x[0]
+                    line += x
+                else:
+                    line.append(x)
+            out.append(line)
+        return out
+
+    pairs = [pair([spoken_items(ref_text), spoken_items(hyp_text)])]
+    if len(re.findall(r"\d\.\d", ref_text)) != len(re.findall(r"\d\.\d", hyp_text)):  # 5.30 here, 5:30 there
+        pairs.append(pair([spoken_items(ref_text, True), spoken_items(hyp_text, True)]))
+    return min(pairs, key=lambda p: sum(edit_counts(*p)))
 
 
 def edit_counts(ref, hyp):
@@ -1182,12 +1183,13 @@ def word_lists(ref, hyp):
     return out
 
 
-NUMBER_WORDS = frozenset(ONES + TENS[2:]) | BIG | ORDINALS
+NUMBER_WORDS = frozenset(w for n in ONES + TENS[2:] + BIG for w in (n, ORDINAL.get(n, n + "th")))
 # norm_words drops apostrophes, so "don't" arrives here as "dont".
 NEGATIONS = frozenset(("no not never neither nor without cannot nobody nothing none nowhere dont doesnt didnt cant "
                        "couldnt wont wouldnt shouldnt isnt arent wasnt werent hasnt havent hadnt mustnt neednt shant "
                        "aint mightnt").split())
-SAME_SOUND = {"one": ("won",), "two": ("to", "too"), "four": ("for", "fore"), "eight": ("ate",)}
+SAME_SOUND = {"one": ("won",), "two": ("to", "too"), "four": ("for", "fore"), "eight": ("ate",),
+              "fourth": ("forth",)}
 
 
 def phrase_count(tokens, phrase):
@@ -1195,10 +1197,44 @@ def phrase_count(tokens, phrase):
     return sum(tokens[i:i + n] == phrase for i in range(len(tokens) - n + 1))
 
 
+def number_runs(tokens):
+    """The numbers of a line in order, each run of number words as one phrase ("five point one nine")."""
+    out, run = [], []
+    for i, w in enumerate(tokens + [""]):
+        number = w in NUMBER_WORDS or any(c.isdigit() for c in w)
+        if number or w == "point" and run and tokens[i + 1:i + 2] and tokens[i + 1] in NUMBER_WORDS:
+            run.append(w)
+        elif run:
+            out.append(" ".join(run))
+            run = []
+    return out
+
+
+def same_order(ref, hyp):
+    """Whether the number words come in the same order. A word that only sounds like a number (to, for) may stand
+    for one or for itself. The point of a decimal counts when both sides have as many."""
+    sounds = {v: k for k, vs in SAME_SOUND.items() for v in vs}
+
+    def inside(t):
+        return {i for i, w in enumerate(t) if w == "point" and 0 < i < len(t) - 1 and t[i - 1] in NUMBER_WORDS and t[i + 1] in NUMBER_WORDS}
+
+    points = len(inside(ref)) == len(inside(hyp))
+    a, b = ([(sounds.get(w, w), w in sounds) for i, w in enumerate(t)
+             if w in NUMBER_WORDS or w in sounds or any(c.isdigit() for c in w) or points and i in inside(t)] for t in (ref, hyp))
+    ok = {(0, 0)}
+    for i in range(len(a) + 1):
+        for j in range(len(b) + 1):
+            if (i and a[i - 1][1] and (i - 1, j) in ok or j and b[j - 1][1] and (i, j - 1) in ok
+                    or i and j and a[i - 1][0] == b[j - 1][0] and (i - 1, j - 1) in ok):
+                ok.add((i, j))
+    return (len(a), len(b)) in ok
+
+
 def critical_words(ref, hyp, terms=(), auto=True):
     """Words that carry the meaning, counted in the script and in the transcript: listed terms (names, places),
     and with auto every number and the count of negations. Returns the mismatches as {term, kind, want, heard}.
-    A count, not an alignment: a word that moved inside the line still matches. Idea from the speech scoring of
+    Terms and negations are counted, not aligned: one that moved inside the line still matches. Numbers must also come
+    in the same order, so 5.19 is not 5.91 and "12 archers, 9 riders" is not "9 archers, 12 riders". Idea from the speech scoring of
     Minutes (MIT), which counts such phrases beside WER because one of them can flip a line that WER passes.
     Unlike it, numbers are compared as spoken ("12" is "twelve"), "do not" matches "don't", and a number that
     sounds like another word (two, to) matches that word, since no ear or ASR can tell them apart."""
@@ -1210,9 +1246,10 @@ def critical_words(ref, hyp, terms=(), auto=True):
 
     seen = set()
     for t in terms or ():
-        ph = norm_words(t)
-        if not phrase_count(ref, ph) and phrase_count(ref, norm_words(t, dots=True)):
-            ph = norm_words(t, dots=True)  # a listed "5.30" in a line that was read as five thirty
+        # a listed "5.30" or "105" as the line has it: five thirty, one hundred and five
+        ways = [x if isinstance(x, list) else [[x]] for x in spoken_items(t)]
+        ways = [sum(w, []) for w in itertools.islice(itertools.product(*ways), 200)]
+        ph = next((w for w in sorted(ways, key=len, reverse=True) if phrase_count(ref, w)), ways[0])
         if ph and tuple(ph) not in seen:
             seen.add(tuple(ph))
             owned = ph[:-1] + [ph[-1] + "s"]
@@ -1225,6 +1262,12 @@ def critical_words(ref, hyp, terms=(), auto=True):
             if (w in NUMBER_WORDS or any(c.isdigit() for c in w)) and (w,) not in seen:
                 same = (w,) + SAME_SOUND.get(w, ())
                 add(w, "number", sum(x in same for x in ref), sum(x in same for x in hyp))
+        if not any(c["kind"] == "number" for c in out) and not same_order(ref, hyp):
+            r, h = number_runs(ref), number_runs(hyp)
+            for run in dict.fromkeys(r + h):
+                add(run, "number", r.count(run), h.count(run))
+            if sorted(r) == sorted(h):
+                add("order of " + ", ".join(r), "number", 1, 0)
     return out
 
 

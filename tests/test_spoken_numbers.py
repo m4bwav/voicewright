@@ -32,6 +32,12 @@ SAME = [
     ("opened in 2024", "opened in two thousand and twenty-four"),
     ("105 ships", "one hundred and five ships"),
     ("100 ships", "a hundred ships"),
+    ("212,345 stars", "two hundred twelve thousand three hundred and forty-five stars"),
+    ("her 105th birthday", "her one hundred and fifth birthday"),
+    ("on May 20 1987", "on May twenty nineteen eighty-seven"),
+    ("in 2008 and 1908", "in two thousand and eight and nineteen oh eight"),
+    ("at 6.45 sharp", "at 6:45 sharp"),
+    ("agent 007", "agent zero zero seven"),
 ]
 OTHER = [
     ("2,500,000 crowns", "two billion five hundred thousand crowns"),
@@ -43,6 +49,28 @@ OTHER = [
     ("born in 1987", "born in nineteen seventy-seven"),
     ("born in 1905", "born in nineteen fifty"),
     ("105 ships", "one hundred and nine ships"),
+    # the same digits or words in another order
+    ("it took 5.19 seconds", "it took 5.91 seconds"),
+    ("it took 5.19 seconds", "it took five point nine one seconds"),
+    ("it took 20.16 seconds", "it took 21.06 seconds"),
+    ("2,500,300 crowns", "2,300,500 crowns"),
+    ("304 of us", "four hundred and three of us"),
+    ("it costs $3.09", "it costs $9.03"),
+    ("12 archers and 9 riders", "9 archers and 12 riders"),
+    ("5.5 wide and 5 tall", "5 wide and 5.5 tall"),
+    ("the 2nd boat in the 5th berth", "the 5th boat in the 2nd berth"),
+    # a year inside a bigger number, and an amount read digit by digit
+    ("lot 51,987", "lot fifty nineteen eighty-seven"),
+    ("lot 21,920", "lot twenty nineteen twenty"),
+    ("lot 62,020", "lot sixty twenty twenty"),
+    ("340 crates", "three four zero crates"),
+]
+# a word is lost, no number changes: an error, not a critical one
+LOST = [
+    ("between 100 and 200 men", "between 100, 200 men"),
+    ("three hundred and four hundred", "three hundred, four hundred"),
+    ("five dollars and two horses", "five dollars, two horses"),
+    ("a thousand and one of them died", "a thousand, one of them died"),
 ]
 
 
@@ -56,6 +84,22 @@ class SpokenNumbers(unittest.TestCase):
         for a, b in OTHER + [(b, a) for a, b in OTHER]:
             self.assertTrue(vw.critical_words(*vw.pair_words(a, b)), (a, b))
 
+    def test_a_lost_and_is_still_an_error(self):
+        for a, b in LOST:
+            self.assertEqual(vw.error_rate(a, b)[1:], (0, 1, 0), (a, b))
+            self.assertEqual(vw.critical_words(*vw.pair_words(a, b)), [], (a, b))
+
+    def test_order_allows_words_that_sound_like_numbers(self):
+        for a, b in (("two men go to four forts", "to men go to for forts"), ("go forth", "go fourth"),
+                     ("we have to go to the two towers", "we have to go to the to towers")):
+            self.assertEqual(vw.critical_words(*vw.pair_words(a, b)), [], (a, b))
+
+    def test_order_is_named(self):
+        self.assertEqual(vw.critical_text(vw.critical_words(*vw.pair_words("12 archers, 9 riders", "9 archers, 12 riders"))),
+                         "order of twelve, nine 1>0")
+        self.assertEqual(vw.critical_text(vw.critical_words(*vw.pair_words("it took 5.19", "it took 5.91"))),
+                         "five point one nine 1>0, five point nine one 0>1")
+
     def test_ordinary_text_keeps_its_words(self):
         for s in ("the super century", "a cat and a dog", "oh five of them", "flight b52", "version 1.2.3", "$20k",
                   "nineteen eighty", "twelve twelve", "", "$", "%"):
@@ -66,7 +110,8 @@ class SpokenNumbers(unittest.TestCase):
     def test_range_of_say_number(self):
         self.assertEqual(vw.say_number(10 ** 6), ["one", "million"])
         self.assertEqual(vw.say_number(10 ** 15), ["1000000000000000"])
-        self.assertEqual(vw.say_ordinal(112), ["one", "hundred", "twelfth"])
+        self.assertEqual(vw.norm_words("112th"), ["one", "hundred", "twelfth"])
+        self.assertEqual(vw.norm_words("9" * 20), ["9" * 20])
 
     def test_repeat_is_still_a_repeat(self):
         r, h = vw.pair_words("we have twelve arrows", "we have twelve twelve arrows")
@@ -75,6 +120,8 @@ class SpokenNumbers(unittest.TestCase):
     def test_listed_term_with_a_dot(self):
         self.assertEqual(vw.critical_words(*vw.pair_words("at 5.30", "at five thirty"), ["5.30"], False), [])
         self.assertTrue(vw.critical_words(*vw.pair_words("at 5.30", "at five forty"), ["5.30"], False))
+        self.assertTrue(vw.critical_words(*vw.pair_words("105 dogs ran", "one hundred and six dogs ran"), ["105 dogs"], False))
+        self.assertEqual(vw.critical_words(*vw.pair_words("105 dogs ran", "one hundred and five dogs ran"), ["105 dogs"], False), [])
 
     def test_character_scoring_is_left_alone(self):
         self.assertEqual(vw.norm_words("気温は 20% 3.5"), ["気温は", "twenty", "three", "five"])

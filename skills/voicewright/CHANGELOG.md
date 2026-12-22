@@ -2,6 +2,15 @@
 
 The skill: [SKILL.md](SKILL.md). Lessons: [LEARNINGS.md](LEARNINGS.md). Test runs: [TESTS.md](TESTS.md). Sources: [RESEARCH.md](RESEARCH.md). Versions 0.1.0 to 0.5.3: repository `ai-docs/notes/changelog-0.1-to-0.5.md`.
 
+## 0.9.1 (2026-12-22)
+
+- `words` and `takes` score a clip against its own script line or against none. A clip whose name fits no id is `NO-LINE` (exit 1) in `words` and dropped by `takes`. Because: such a clip was scored against the line at the same position, so correct reads failed whenever the voice or the id held an underscore (`old_keeper_02_t1`, or `keeper_02` as the id). An id 1 in the script now fits 01 in a file name.
+- Line lists may be CSV or TSV, as references/generate.md always said (`critical` takes several terms, split by a semicolon). Because: a CSV was read as plain text, header row included, and every clip was scored against the wrong words.
+- `takes --targets` keeps the script's text. Because: it replaced the whole line, so takes with wrong words were kept.
+- `say --check` shows the notation it means ("O(n log n)", "26x"), where it printed "O(" and "6x".
+
+Found while running the wiki's examples against 0.9.0.
+
 ## 0.9.0 (2026-12-22)
 
 - `vw.py line` asks which voice of the bible is nearest before it looks at a limit. DRIFT now means that another voice is nearer, or that the line is under 0.45; a voice alone in its bible keeps 0.55. The output names the nearer voice and every voice it could not compare. Because: on 1,089 clips of 26 real speakers the 0.55 limit flagged 2.7% of good lines, now 0.5%, and swapped voices slip through in under 0.01% instead of 0.1%; of 100 good generated clips 5 were flagged, now none. The price: a voice that is not in the bible slips through in 1% of lines instead of 0.1%.

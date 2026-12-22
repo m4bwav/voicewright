@@ -5,6 +5,7 @@ Cases are in `evals/evals.json`; unit tests in the repository's `tests/`. A test
 ## Unit tests
 
 - `test_line.py`, 2026-12-22 (0.9.0): the nearer voice makes DRIFT even over the limit, a low line passes when its own voice is nearest, a voice alone keeps 0.55, a batch's lowest line gets a note, twins and voices without a clip are named. Four of the ten run the command with invented vectors and need numpy.
+- `test_script_match.py`, 2026-12-22 (0.9.1): a clip finds its line by id with underscores, leading zeros and no take number; no fit is NO-LINE; CSV, TSV and a BOM; `--targets` keeps the text. 16 of the 19 fail on 0.9.0.
 - `test_no_speech.py`, 2026-12-14: silence, a constant offset and -70 dBFS hiss read 0.0 s of speech, a read 30 dB quieter still counts. Before that gate, `takes` without ASR kept the silent and hiss takes and dropped the only spoken one.
 - `test_words_asr.py`, 2026-11-28: a fake transcriber gives each fault once. Live run with faster-whisper base on a CPU: one line PASS at 0.000, the same line cut at 2.2 s CHECK at 0.364, exit 1.
 

@@ -2,6 +2,10 @@
 
 The skill: [SKILL.md](SKILL.md). Lessons: [LEARNINGS.md](LEARNINGS.md). Test runs: [TESTS.md](TESTS.md). Sources: [RESEARCH.md](RESEARCH.md). Versions 0.1.0 to 0.5.3: repository `ai-docs/notes/changelog-0.1-to-0.5.md`.
 
+## Unreleased
+
+- references/generate.md: a ratio like 1:10 is spoken as "1 to 10" since 0.5.1; the page still said that it stays.
+
 ## 0.9.1 (2026-12-22)
 
 - `words` and `takes` score a clip against its own script line or against none. A clip whose name fits no id is `NO-LINE` (exit 1) in `words` and dropped by `takes`. Because: such a clip was scored against the line at the same position, so correct reads failed whenever the voice or the id held an underscore (`old_keeper_02_t1`, or `keeper_02` as the id). An id 1 in the script now fits 01 in a file name.

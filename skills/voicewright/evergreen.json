@@ -13,20 +13,25 @@
   "source": null,
   "topic": "AI voice design, cloning, consistency, quality checks, engines, licences and voice rights",
   "tier": "fast",
-  "interval_days": 14,
-  "last_checked": "2026-11-04",
-  "next_due": "2026-11-18",
-  "verify_at_use": true,
+  "interval_days": 9.33,
+  "last_checked": "2026-12-22",
+  "next_due": "2026-12-31",
+  "verify_at_use": false,
   "volatile_claims": [
     {
-      "claim": "Local engine ranks and licences in references/engines.md",
-      "last": "2026-11-04",
-      "every_days": 14
+      "claim": "VoxCPM2 is the newest and first local cloning engine; ids and licences in references/engines.md",
+      "checked": "2026-12-22",
+      "recheck_days": 14
     },
     {
-      "claim": "NO FAKES is not law; EU Art. 50 and Steam wording in references/rights.md",
-      "last": "2026-11-04",
-      "every_days": 30
+      "claim": "ElevenLabs model names (eleven_v4, eleven_ttv_v4, eleven_voice_changer_v2) in references/engines.md",
+      "checked": "2026-12-22",
+      "recheck_days": 30
+    },
+    {
+      "claim": "NO FAKES is not law; EU Art. 50, US ad laws and Steam's form in references/rights.md",
+      "checked": "2026-12-22",
+      "recheck_days": 30
     }
   ],
   "contradiction": null,
@@ -43,30 +48,33 @@
       "m": null,
       "interval_after": 14,
       "note": "created"
+    },
+    {
+      "date": "2026-12-22",
+      "m": 0.4,
+      "interval_after": 9.33,
+      "note": "line compares voices before a limit; identity table measured on 1,089 clips; engines, licences and law checked, R-20261222-2 to -4"
     }
   ],
   "counts": {
-    "learnings": 1,
-    "changes": 1,
-    "research": 4,
+    "learnings": 12,
+    "changes": 24,
+    "research": 12,
     "tests": 1
   },
   "consolidate_every": 25,
   "tests": {
-    "last_run": "2026-11-05T19:17",
-    "harness": "run_local",
+    "last_run": "2026-11-06",
+    "harness": "run_local, worth A/B",
     "env": "windows",
     "cases": 16,
-    "passed": 14,
-    "failed": 2,
-    "failing": [
-      "stock-default",
-      "soundalike"
-    ],
+    "passed": 16,
+    "failed": 0,
+    "failing": [],
     "research_after_days": null,
     "last_failure": {
       "date": "2026-11-05",
-      "note": "claude -p, Sonnet; tuned; failures read as grader width and a wording fix"
+      "note": "stereotype-trap 2/3 in the second run, 3/3 in the A/B of 2026-11-06"
     }
   },
   "scout": {

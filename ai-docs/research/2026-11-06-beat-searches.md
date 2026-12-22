@@ -24,7 +24,7 @@ Models: eleven, CAM++ absent. Resemblyzer best (r 0.656, AUC 0.872); ECAPA-TDNN 
 
 ### CAM++ on VIPBench, 2026-11-06
 
-Mark asked for this as a private report: no threshold comes from it, and the audio stays in `voicewright-lab/vipbench` (scorer `vipbench_score.py`, per-pair scores `campp_scores.csv`). The model is voicewright's own CAM++, cosine, all 9,800 pairs of the main set. Only these aggregate figures are recorded here. Data: VIPBench, Tang and Groh, CC BY-NC 4.0.
+The owner asked for this as a private report: no threshold comes from it, and the audio stays in `voicewright-lab/vipbench` (scorer `vipbench_score.py`, per-pair scores `campp_scores.csv`). The model is voicewright's own CAM++, cosine, all 9,800 pairs of the main set. Only these aggregate figures are recorded here. Data: VIPBench, Tang and Groh, CC BY-NC 4.0.
 
 Overall: Pearson r 0.635 to human P(same), AUC 0.833 to the human majority. Without morphs (1,700 pairs): r 0.789, AUC 0.903 to the majority, 0.996 to the true label.
 

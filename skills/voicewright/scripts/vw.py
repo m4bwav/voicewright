@@ -27,7 +27,7 @@ import urllib.request
 import wave
 from pathlib import Path
 
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 SCHEMA = 1
 MODEL_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_CAM++.onnx"
 MODEL_NAME = "wespeaker_en_voxceleb_CAM++.onnx"
@@ -40,7 +40,8 @@ T = {
     "pitch_warn_st": 4.0,   # line pitch away from the reference; starter value, means listen
     "wps_low": 1.5,         # words per second, slower is a likely runaway; starter value
     "wps_high": 4.5,        # faster is a likely rush; starter value
-    "line_floor": 0.55,     # absolute floor for a line against its own reference
+    "line_floor": 0.55,     # floor for a line against its own reference, in a bible with no other voice to compare
+    "line_low": 0.45,       # the same floor once other voices are compared too: the nearest one decides first
     "clip_peak": -0.1,      # dBFS
     "noise_floor": -60.0,
     "jump_db": 6.0,         # median speech level step between neighbouring phrases
@@ -672,8 +673,48 @@ def sidecar_words(path):
         return 0
 
 
+def listen_bar(sims):
+    """Under this a line is worth a listen: line_floor, or the batch's mean minus 2 SD when that is higher.
+
+    Never DRIFT: every batch has a lowest line. With 5 lines or fewer none can sit 2 SD below the mean."""
+    if len(sims) < 6:
+        return T["line_floor"]
+    mean = sum(sims) / len(sims)
+    return max(T["line_floor"], mean - 2 * math.sqrt(sum((s - mean) ** 2 for s in sims) / len(sims)))
+
+
+def line_verdict(own, others, bar, listen):
+    """(tag, note) of one line. own: similarity to its own reference; others: {voice id: similarity}.
+
+    A speaker model names the nearest of a few voices far better than it says yes or no at a limit (references/thresholds.md)."""
+    who = max(others, key=others.get) if others else None
+    if who is not None and others[who] > own:
+        return "DRIFT", " nearer to %s (%.3f)" % (who, others[who])
+    if own < bar:
+        return "DRIFT", ""
+    return "ok", " LISTEN:LOW" if own < listen else ""
+
+
+def other_voices(f, d, vid, ref, ctx):
+    """References of the bible's other voices, and why some are left out. Nearest means nothing against a twin (`cast` reports it)."""
+    near, left_out = {}, []
+    for v in d["voices"]:
+        o = voice_id(v)
+        if o == vid:
+            continue
+        c = voice_clips(f, v)
+        r = centroid(c, ctx) if c else None
+        if r is None:
+            left_out.append("%s (no reference clip)" % o)
+        elif float(ctx[0].dot(ref, r)) >= T["cast_fail"]:
+            left_out.append("%s (too close to %s, run `vw.py cast`)" % (o, vid))
+        else:
+            near[o] = r
+    return near, left_out
+
+
 def cmd_line(a):
-    """Consistency: lines against the voice's references. Bar: the floor, or the lines' own mean minus 2 SD."""
+    """Consistency: is each line nearest to its own voice in the bible, and close enough to that voice's reference."""
     ctx = embedder()
     np = ctx[0]
     f, d = load(a.bible)
@@ -684,14 +725,14 @@ def cmd_line(a):
     if not c:
         die("%s has no reference" % a.voice)
     ref = centroid(c, ctx)
-    sims = [float(np.dot(ref, e)) for e in embed(a.lines, ctx)]
-    bar = T["line_floor"]
-    if len(sims) >= 5:
-        bar = max(bar, float(np.mean(sims) - 2 * np.std(sims)))
+    near, left_out = other_voices(f, d, a.voice, ref, ctx)
+    vecs = embed(a.lines, ctx)
+    sims = [float(np.dot(ref, e)) for e in vecs]
+    bar, listen = T["line_low"] if near else T["line_floor"], listen_bar(sims)
     bad = 0
     refpcm, sr = read_pcm(c[0])
     rs = measure_spectrum(refpcm, sr)
-    for p, s in zip(a.lines, sims):
+    for p, e, s in zip(a.lines, vecs, sims):
         pcm, sr2 = read_pcm(p)
         m = measure_spectrum(pcm, sr2)
         note = ""
@@ -701,10 +742,12 @@ def cmd_line(a):
             note = " f0 %+.1f st" % st
         for w in line_warnings(st, len(pcm) / sr2, sidecar_words(p)):
             note += " LISTEN:" + w
-        tag = "DRIFT" if s < bar else "ok"
+        tag, why = line_verdict(s, {k: float(np.dot(r, e)) for k, r in near.items()}, bar, listen)
         bad += tag == "DRIFT"
-        print("%s %.3f%s %s" % (tag, s, note, p))
-    print("%d lines, mean %.3f, bar %.3f, %d drift" % (len(sims), sum(sims) / len(sims), bar, bad))
+        print("%s %.3f%s%s %s" % (tag, s, why, note, p))
+    print("%d lines, mean %.3f, bar %.3f, %d drift, compared with %d other voice(s)" % (len(sims), sum(sims) / len(sims), bar, bad, len(near)))
+    if left_out:
+        print("not compared: " + ", ".join(left_out))
     return 1 if bad else 0
 
 

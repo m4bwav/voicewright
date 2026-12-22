@@ -16,7 +16,7 @@ Generated voices tend to fail the same ways: ten characters collapse into a few 
 |---|---|
 | `vw.py cast` | Are any two voices in this cast too close? |
 | `vw.py library` | Is this new voice one we already used, or an engine preset? |
-| `vw.py line` | Is this line still the same voice as its reference? |
+| `vw.py line` | Is this line still nearest to its own voice, or has it drifted? |
 | `vw.py measure` | Clipping, noise floor, level jumps, long tails, sibilance, steady tones, flat reads |
 | `vw.py validate` | Can every voice be rebuilt from these files? |
 | `vw.py finish` | Trim and level for film, game, narration, audiobook or web |
@@ -59,11 +59,11 @@ claude plugin marketplace add m4bwav/voicewright
 claude plugin install voicewright@voicewright
 ```
 
-The bible and level checks need only Python 3.9+ ([how to install](https://github.com/m4bwav/voicewright/wiki/Install-Python)). Pitch and spectrum need numpy. Identity checks need numpy, onnxruntime and a 27 MB speaker model (`vw.py setup`; WeSpeaker CAM++, CC BY 4.0; [how to install](https://github.com/m4bwav/voicewright/wiki/Install-Python#add-numpy-onnxruntime-and-the-speaker-model)). `finish` and `review` need ffmpeg ([how to install](https://github.com/m4bwav/voicewright/wiki/Install-Ffmpeg)). Engines are separate: voicewright helps pick one and includes a batch runner for Qwen3-TTS.
+The bible and level checks need only Python 3.9+ ([how to install](https://github.com/m4bwav/voicewright/wiki/Install-Python)). Pitch and spectrum need numpy. Identity checks need numpy, onnxruntime and a 27 MB speaker model (`vw.py setup`; WeSpeaker CAM++, CC BY 4.0; [how to install](https://github.com/m4bwav/voicewright/wiki/Install-Python#add-numpy-onnxruntime-and-the-speaker-model)). `finish` and `review` need ffmpeg ([how to install](https://github.com/m4bwav/voicewright/wiki/Install-Ffmpeg)). Engines are separate: voicewright helps pick one and includes batch runners for VoxCPM2, Qwen3-TTS, Chatterbox, IndexTTS-2.5 and Ming-3.0.
 
 ## How far to trust the numbers
 
-The speaker thresholds were calibrated on 26 real speakers from Mini LibriSpeech: at 0.55, no same-speaker pair fell below and 0.06% of different-speaker pairs reached it. That is clean read speech, not generated or acted speech. Other clip thresholds are starter values, marked as such in [thresholds.md](skills/voicewright/references/thresholds.md). Nothing here detects metallic sound reliably, and a passing score does not mean a voice is good.
+The speaker thresholds come from 1,089 clips of 26 real speakers (Mini LibriSpeech): 2.7% of same-speaker pairs fall below 0.55 and 0.1% of different-speaker pairs reach it. A fixed limit is the weaker question, so `line` first asks which voice of the cast is nearest: it flags 0.5% of good lines and misses under 0.01% of swapped voices there. That is clean read speech, not generated or acted speech, and lines under 2 seconds score lower. Other clip thresholds are starter values, marked as such in [thresholds.md](skills/voicewright/references/thresholds.md). Nothing here detects metallic sound reliably, and a passing score does not mean a voice is good.
 
 ## Works with
 

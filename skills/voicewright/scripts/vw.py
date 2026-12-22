@@ -855,10 +855,12 @@ ORDINAL.update({t: t[:-1] + "ieth" for t in TENS[2:]})
 BIG = ["hundred"] + [n for _, n in SCALES]
 CURRENCY = {"$": ("dollar", "dollars", "cent", "cents"), "£": ("pound", "pounds", "penny", "pence"),
             "€": ("euro", "euros", "cent", "cents")}
-# $20, $5.50, $2 million; 2.5, 5.30; 105, 3rd
+# $20, $5.50, $2 million; 2.5, 5.30; 1.2.3; 105, 3rd
 NUMERAL = re.compile(r"([$£€])\s?([0-9]+)(?:\.([0-9]+))?(\s(?:thousand|million|billion|trillion)\b)?(?!\w|\.[0-9])"
                      r"|(?<![\w.])([0-9]+)\.([0-9]+)(?!\w|\.[0-9])"
+                     r"|(?<![\w.])([0-9]{1,15}(?:\.[0-9]{1,15}){2,})(?!\w|\.[0-9])"
                      r"|(?<!\w)([0-9]{1,15})(st|nd|rd|th)?(?!\w)")
+AMOUNT = re.compile(r"\s*(?:percent|thousand|million|billion|trillion)\b")
 
 
 def say_number(n, link=()):
@@ -888,21 +890,31 @@ def cardinals(n):
 
 
 def readings(m, dots=False):
-    """Every way to say one written number, a list of words each; the first is the default. dots=True puts first the
-    reading of 5.30 or $5.50 that leaves the dot out (five thirty, five fifty)."""
-    sign, whole, part, scale, left, right, n, suffix = m.groups()
+    """Every way to say one written number, a list of words each; the first is the default. Only a number that can be a
+    time or a price (5.30, 9.99, $5.50: two places, no percent or million after it) may leave its point out (five
+    thirty, five fifty); dots=True puts that reading first."""
+    sign, whole, part, scale, left, right, chain, n, suffix = m.groups()
+
+    def pair(a, b):
+        return say_number(int(a)) + (["oh"] if b[0] == "0" else []) + say_number(int(b))
+
+    if chain:  # 1.2.3
+        nums = [say_number(int(c)) for c in chain.split(".")]
+        return [sum(nums, []), nums[0] + [w for c in nums[1:] for w in ["point"] + c]]
     if n:
         if suffix:
             return [w[:-1] + [ORDINAL.get(w[-1], w[-1] + "th")] for w in cardinals(int(n))]
         out = cardinals(int(n))
         if n[0] == "0" and len(n) > 1:  # 05, 007: digit by digit
             out += [[z if c == "0" else ONES[int(c)] for c in n] for z in ("zero", "oh")]
+            if dots and len(n) == 2:  # the minutes of 5:05
+                return out[-1:] + out[:-1]
         return out
     if left:
         out = [w + ["point"] + [ONES[int(c)] for c in right] for w in cardinals(int(left))]
-        after = [say_number(int(right))] + ([["oh", ONES[int(right[1])]]] if len(right) == 2 and right[0] == "0" else [])
-        split = [say_number(int(left)) + w for w in after]
-        return split + out if dots else out + split
+        if len(right) != 2 or AMOUNT.match(m.string, m.end()):
+            return out
+        return [pair(left, right)] + out if dots else out + [pair(left, right)]
     one, many, cent, cents = CURRENCY[sign]
     if scale or len(part or "") != 2:
         frac = ["point"] + [ONES[int(c)] for c in part] if part else []
@@ -913,8 +925,7 @@ def readings(m, dots=False):
         return units
     low = say_number(int(part)) + [cent if part == "01" else cents]
     out = [w + low for w in units] + [w + ["and"] + low for w in units] if int(whole) else [low, ["zero", many] + low]
-    split = [say_number(int(whole)) + say_number(int(part))]
-    return split + out if dots else out + split
+    return [pair(whole, part)] + out if dots else out + [pair(whole, part)]
 
 
 def is_cjk(text):
@@ -1212,15 +1223,23 @@ def number_runs(tokens):
 
 def same_order(ref, hyp):
     """Whether the number words come in the same order. A word that only sounds like a number (to, for) may stand
-    for one or for itself. The point of a decimal counts when both sides have as many."""
+    for one or for itself. The point of a decimal and the oh of five oh five are
+    part of the number."""
     sounds = {v: k for k, vs in SAME_SOUND.items() for v in vs}
 
-    def inside(t):
-        return {i for i, w in enumerate(t) if w == "point" and 0 < i < len(t) - 1 and t[i - 1] in NUMBER_WORDS and t[i + 1] in NUMBER_WORDS}
+    def numbers(t):
+        def like(w):
+            return w in NUMBER_WORDS or w in sounds or any(c.isdigit() for c in w)
 
-    points = len(inside(ref)) == len(inside(hyp))
-    a, b = ([(sounds.get(w, w), w in sounds) for i, w in enumerate(t)
-             if w in NUMBER_WORDS or w in sounds or any(c.isdigit() for c in w) or points and i in inside(t)] for t in (ref, hyp))
+        out = []
+        for p, w, n in zip([""] + t, t, t[1:] + [""]):
+            if like(w):
+                out.append((sounds.get(w, w), w in sounds))
+            elif w in ("point", "oh") and like(p) and like(n):
+                out.append(("zero" if w == "oh" else w, p in sounds or n in sounds))
+        return out
+
+    a, b = numbers(ref), numbers(hyp)
     ok = {(0, 0)}
     for i in range(len(a) + 1):
         for j in range(len(b) + 1):

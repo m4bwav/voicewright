@@ -38,6 +38,12 @@ SAME = [
     ("in 2008 and 1908", "in two thousand and eight and nineteen oh eight"),
     ("at 6.45 sharp", "at 6:45 sharp"),
     ("agent 007", "agent zero zero seven"),
+    ("at 8.05 tonight", "at eight oh five tonight"),
+    ("at 8.05 tonight", "at 8:05 tonight"),
+    ("a pie is 9.99", "a pie is nine ninety-nine"),
+    ("patch 2.4.1 is out", "patch two point four point one is out"),
+    ("patch 2.4.1 is out", "patch two four one is out"),
+    ("only 97.35% came", "only ninety-seven point three five percent came"),
 ]
 OTHER = [
     ("2,500,000 crowns", "two billion five hundred thousand crowns"),
@@ -65,6 +71,21 @@ OTHER = [
     ("lot 62,020", "lot sixty twenty twenty"),
     ("340 crates", "three four zero crates"),
 ]
+# the point lost or moved: a decimal without it is another number, unless it can be a time or a price
+POINT = [
+    ("the dose is 3.14", "the dose is three one four"),
+    ("the dose is 12.75", "the dose is twelve seven five"),
+    ("the dose is 0.375", "the dose is zero three seven five"),
+    ("the dose is 2.5", "the dose is two five"),
+    ("the dose is 3.05", "the dose is three five"),
+    ("the dose is 6.122", "the dose is point six one two two"),
+    ("the dose is 6.122", "the dose is six one point two two"),
+    ("only 99.95% came", "only ninety-nine nine five percent came"),
+    ("only 99.95% came", "only ninety-nine ninety-five percent came"),
+    ("it cost $1.25 million", "it cost one two five million dollars"),
+    ("it cost 1.25 million", "it cost one twenty-five million"),
+    ("the dose is two point five", "the dose is two five"),
+]
 # a word is lost, no number changes: an error, not a critical one
 LOST = [
     ("between 100 and 200 men", "between 100, 200 men"),
@@ -81,7 +102,7 @@ class SpokenNumbers(unittest.TestCase):
             self.assertEqual((vw.error_rate(a, b)[0], vw.critical_words(r, h)), (0.0, []), (a, b))
 
     def test_another_number_is_still_critical(self):
-        for a, b in OTHER + [(b, a) for a, b in OTHER]:
+        for a, b in OTHER + POINT + [(b, a) for a, b in OTHER + POINT]:
             self.assertTrue(vw.critical_words(*vw.pair_words(a, b)), (a, b))
 
     def test_a_lost_and_is_still_an_error(self):
@@ -91,6 +112,7 @@ class SpokenNumbers(unittest.TestCase):
 
     def test_order_allows_words_that_sound_like_numbers(self):
         for a, b in (("two men go to four forts", "to men go to for forts"), ("go forth", "go fourth"),
+                     ("the score is five point four", "the score is five point for"), ("he won point five", "he one point five"),
                      ("we have to go to the two towers", "we have to go to the to towers")):
             self.assertEqual(vw.critical_words(*vw.pair_words(a, b)), [], (a, b))
 

@@ -7,6 +7,7 @@ State on 2026-12-22, version 0.9.0. Start here.
 - Public repository https://github.com/m4bwav/voicewright with a wiki (`ai-docs/notes/2026-11-06-github-wiki.md` says how to update it). everscout has the `ai-voice` beat.
 - Versions and reasons: `skills/voicewright/CHANGELOG.md`; up to 0.5.3 in `ai-docs/notes/changelog-0.1-to-0.5.md`.
 - Clone default: VoxCPM2 first (`research/2026-11-04-lab.md`). Worth verdict KEEP, 100% against 22%: `skills/voicewright/TESTS.md`.
+- The social preview was uploaded on 2026-11-06 from `.github/images/social-preview.jpg`. To check it, ask GraphQL for `usesCustomOpenGraphImage`; the REST answer does not carry it.
 - Lab audio is in a folder outside the repository. The VoxCPM2 pilot take was cleared for publishing on 2026-11-06 and is the README sample (PR #8).
 - `vw.py line` compares voices first since 0.9.0. The measurement and its limits: `skills/voicewright/references/thresholds.md`.
 

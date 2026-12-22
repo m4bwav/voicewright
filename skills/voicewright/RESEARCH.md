@@ -53,3 +53,24 @@ Beat `ai-voice` leads (`everscout.py leads --beat ai-voice --since <last_checked
 - Sources: https://arxiv.org/abs/2606.25672
 - Magnitude: minor
 - Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b3-keepers.json)
+
+### R-20261221-1 · 2026-12-21 · Phonon 4.5M (9 voices) is non-commercial
+- Summary: The small Phonon model is gated and CC BY-NC 4.0, like the 40M ones; only Phonon 31M English is Apache-2.0. Do not use the 4.5M voices in anything that may be sold.
+- Track: subject
+- Sources: https://huggingface.co/gradium/phonon-4.5m-en-9voices
+- Magnitude: minor
+- Applied: none (kept as a note)
+
+### R-20261221-2 · 2026-12-21 · Trelis speaker-separation-1: split overlapping talkers
+- Summary: Apache-2.0, 2.9 GB, and it takes speaker turns from a separate Nemotron diarization model. It would let a clone sample be cut from a recording where two people talk at once. Not run. Nothing here needs it yet: samples are recorded by one speaker, and generated scenes keep one file per line. Test it on a two-voice mix made from two known clips, scored against the originals, when such a recording turns up.
+- Track: subject
+- Sources: https://huggingface.co/Trelis/speaker-separation-1
+- Magnitude: minor
+- Applied: none (kept as a note)
+
+### R-20261221-3 · 2026-12-21 · Directing a line: the feeling and where it turns
+- Summary: PromptDub gets its gains by telling the speech model the scene, the vocal delivery and how the emotion moves inside the line, not one label for the whole line; listeners preferred it in 91% of blind comparisons. A `style` note for an instructable engine can carry the same three parts. Untested here.
+- Track: subject
+- Sources: https://arxiv.org/abs/2612.29967
+- Magnitude: minor
+- Applied: none (kept as a note)

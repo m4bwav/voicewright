@@ -1,0 +1,186 @@
+=== version ===
+$ vw.py --version
+0.9.1
+$ echo $?
+0
+=== init ===
+$ vw.py init voices.json
+wrote voices.json
+$ echo $?
+0
+=== init twice ===
+$ vw.py init voices.json
+ERROR voices.json exists
+$ echo $?
+2
+=== add ===
+$ vw.py add voices.json keeper.json
+added keeper; 0 errors, 0 warnings
+$ echo $?
+0
+=== add twice ===
+$ vw.py add voices.json keeper.json
+ERROR keeper already in the bible; edit it and raise its version
+$ echo $?
+2
+=== validate ===
+$ vw.py validate voices.json
+1 voices, 0 errors, 0 warnings
+$ echo $?
+0
+=== card ===
+$ vw.py card voices.json keeper
+{
+  "id": "keeper",
+  "character": "keeper",
+  "version": 1,
+  "sheet": {
+    "pitch": "low",
+    "pace": "slow bursts"
+  },
+  "refs": [
+    {
+      "file": "voices/keeper.wav",
+      "text": "A fixed test line.",
+      "emotion": "neutral",
+      "source": "designed",
+      "sha256": "166afbf8c22c7618922d832c0702c5210df8b0232f257bf55dbe8658794d69c6"
+    }
+  ],
+  "engine": {
+    "name": "voxcpm2",
+    "model": "VoxCPM2",
+    "model_version": "abc123",
+    "seed": 4100
+  },
+  "rights": {
+    "kind": "designed",
+    "licence": "see the engine"
+  }
+}
+$ echo $?
+0
+=== card unknown ===
+$ vw.py card voices.json nobody
+ERROR no voice nobody
+$ echo $?
+2
+=== line, alone in the bible ===
+$ vw.py line voices.json keeper lines/keeper_01_t1.wav lines/keeper_02_t1.wav
+ok 0.818 f0 +12.3 st LISTEN:PITCH lines/keeper_01_t1.wav
+DRIFT 0.287 f0 -1.1 st lines/keeper_02_t1.wav
+2 lines, mean 0.553, bar 0.550, 1 drift, compared with 0 other voice(s)
+$ echo $?
+1
+=== add maid ===
+$ vw.py add voices.json maid.json
+added maid; 0 errors, 0 warnings
+$ echo $?
+0
+=== add captain ===
+$ vw.py add voices.json captain.json
+added captain; 0 errors, 0 warnings
+$ echo $?
+0
+=== cast ===
+$ vw.py cast voices.json
+FAIL 0.760 keeper / captain
+closest 0.760 (keeper / captain), mean 0.407, 3 pairs, 1 too close
+$ echo $?
+1
+=== cast clips ===
+$ vw.py cast --clips voices/keeper.wav voices/maid.wav
+closest 0.271 (keeper / maid), mean 0.271, 1 pairs, 0 too close
+$ echo $?
+0
+=== line ===
+$ vw.py line voices.json keeper lines/keeper_01_t1.wav lines/keeper_02_t1.wav
+ok 0.818 f0 +12.3 st LISTEN:PITCH lines/keeper_01_t1.wav
+DRIFT 0.287 nearer to maid (0.953) f0 -1.1 st lines/keeper_02_t1.wav
+2 lines, mean 0.553, bar 0.450, 1 drift, compared with 1 other voice(s)
+not compared: captain (too close to keeper, run `vw.py cast`)
+$ echo $?
+1
+=== library ===
+$ vw.py library voices/noisy.wav --against voices.json
+ok   0.207 voices.json:keeper
+ok   0.176 voices.json:captain
+ok   0.103 voices.json:maid
+3 compared, 0 too close (fail at 0.55)
+$ echo $?
+0
+=== measure ===
+$ vw.py measure voices/keeper.wav voices/noisy.wav
+voices/keeper.wav  duration_s=4.0 rate=16000 peak_db=-6.9 clipped_samples=0 rms_db=-17.0 noise_floor_db=-180.0 speech_s=3.2 speech_rms_db=-16.1 tail_s=0.2 head_s=0.0 max_phrase_jump_db=0.9 sibilance_db=-82.6 hf_cutoff_hz=2718 flatness_4_8k=0.953 f0_median_hz=229.9 f0_range_st=15.5 voiced_share=0.82 formants_hz=[478, 1147, 2386]
+voices/noisy.wav  duration_s=4.0 rate=16000 peak_db=-6.6 clipped_samples=0 rms_db=-15.6 noise_floor_db=-18.5 speech_s=4.0 speech_rms_db=-15.6 tail_s=0.0 head_s=0.0 max_phrase_jump_db=0.0 sibilance_db=-10.6 hf_cutoff_hz=8000 flatness_4_8k=0.976 f0_median_hz=191.8 f0_range_st=23.7 voiced_share=1.0 formants_hz=[553, 1518, 2608]
+  FAIL noise floor -18.5 dB (want -60.0 or lower)
+$ echo $?
+1
+=== say ===
+$ vw.py say "The sort is O(n log n), about 26x faster at 5 kg."
+The sort is O of n log n, about 26 times faster at 5 kilograms.
+$ echo $?
+0
+=== say check ===
+$ vw.py say --lines lines.json --check
+02: still reads badly: O(n log n) 26x
+2 lines, 1 with notation left
+$ echo $?
+1
+=== say lines ===
+$ vw.py say --lines lines.json
+2 lines, 0 with notation left
+$ echo $?
+0
+=== lines.json afterwards ===
+01: Put the lantern down. We have 12 candles left.
+02: The sort is O of n log n, about 26 times faster.
+=== words ===
+$ vw.py words lines/keeper_01_t1.wav lines/keeper_01_t2.wav --text lines.json --asr transcripts.json --lang en
+PASS lines/keeper_01_t1.wav  wer 0.000 sub 0 del 0 ins 0 s/word 0.44  cps 12.5
+CHECK lines/keeper_01_t2.wav  wer 0.111 sub 1 del 0 ins 0 critical (script>heard): twelve 1>0, twenty 0>1 s/word 0.44  cps 12.5
+$ echo $?
+1
+=== takes ===
+$ vw.py takes voices.json keeper lines/keeper_01_t1.wav lines/keeper_01_t2.wav --text lines.json --asr transcripts.json
+line 01: 2 takes, keep lines/keeper_01_t1.wav
+  KEEP lines/keeper_01_t1.wav 4.00 s sim 0.818 
+  DROP lines/keeper_01_t2.wav 4.00 s wer 0.111 over 0.05; critical words (script>heard): twelve 1>0, twenty 0>1
+ranked, not judged: listen to the kept takes before picking (`vw.py review --takes`)
+$ echo $?
+0
+=== splice ===
+$ vw.py splice lines/keeper_01_t2.wav lines/keeper_01_t1.wav --at 1.0-1.8 --patch-at 1.0-1.8 --out fixed.wav
+fixed.wav: cut 0.995-1.805 s, patch 0.995-1.805 s, gain +0.1 dB, patch level +0.0 dB vs take, seam jumps 0.0 / 0.0 dB
+ok; run `vw.py line` and `vw.py measure` on fixed.wav, then listen
+$ echo $?
+0
+=== finish ===
+$ vw.py finish voices/keeper.wav keeper_game.wav --dest game
+keeper_game.wav: game (-24 console, -18 mobile apply to the mix; lines stay consistent with each other)
+$ echo $?
+0
+=== finish unknown ===
+$ vw.py finish voices/keeper.wav x.wav --dest radio
+ERROR unknown destination radio; one of acx, audiobook, narration, film, game, web
+$ echo $?
+2
+=== review ===
+$ vw.py review voices/keeper.wav voices/maid.wav --out review.wav
+review.wav: 2 clips, 9.4 s; timing in review.wav.txt
+$ echo $?
+0
+=== line, a reference is missing ===
+$ vw.py line voices.json keeper lines/keeper_01_t1.wav
+ok 0.818 f0 +12.3 st LISTEN:PITCH lines/keeper_01_t1.wav
+1 lines, mean 0.818, bar 0.450, 0 drift, compared with 1 other voice(s)
+not compared: captain (no reference clip)
+$ echo $?
+0
+=== validate after an edit ===
+$ vw.py validate voices.json
+ERROR keeper: reference voices/keeper.wav changed (sha256 differs)
+ERROR captain: reference voices/captain.wav missing
+3 voices, 2 errors, 0 warnings
+$ echo $?
+1

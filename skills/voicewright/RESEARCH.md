@@ -74,3 +74,10 @@ Beat `ai-voice` leads (`everscout.py leads --beat ai-voice --since <last_checked
 - Sources: https://arxiv.org/abs/2612.29967
 - Magnitude: minor
 - Applied: none (kept as a note)
+
+### R-20261222-1 · 2026-12-22 · IndexTTS-2.5 stretches a line after its words are fixed
+- Summary: Read in the source at commit d9e41aa. `duration_factor` multiplies the frame count once the speech tokens exist, so on one seed a single-segment line keeps its tokens and its length scales in a straight line; a second render at target / natural length lands on the target. Later segments are sampled again, since the noise drawn for the first one changes size, and the 0.2 s between segments does not scale. An emotion vector silently replaces an emotion clip. The web page scales the vector to a sum of 0.8 or less, a script calling `infer()` does not.
+- Track: subject
+- Sources: https://github.com/index-tts/index-tts (found through https://github.com/ishandutta2007/Awesome-Voice-Cloner)
+- Magnitude: minor
+- Applied: `scripts/engines/indextts25.py` job keys `target_s`, `duration_factor`, `emo_ref`, `emo_vector`, `emo_alpha`; references/generate.md

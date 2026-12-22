@@ -8,7 +8,7 @@ Checked 2026-11-04 from votes, papers and reports, mostly not by ear. Local clon
 | design from text | ElevenLabs Voice Design (try v3 first) | VoxCPM2, Qwen3-TTS, MOSS-VoiceGenerator |
 | clone a short clip | Eleven v4 Instant | VoxCPM2, Qwen3-TTS, Chatterbox V3 (always watermarked; CPU only on an RTX 5060 Ti) |
 | long narration | Eleven v4 | Qwen3-TTS 1.7B, MOSS-TTS v1.5, VoxCPM2; Kokoro for fast presets |
-| acted emotion | Eleven v4 tags | IndexTTS-2.5, Higgs TTS 3; budget many takes, systems under-act |
+| acted emotion | Eleven v4 tags | IndexTTS-2.5 (`emo_ref` or `emo_vector` in its runner), Higgs TTS 3; budget many takes, systems under-act |
 | dialogue | ElevenLabs Text to Dialogue | per line with frozen voices, then join |
 | non-English | Eleven v4 | VoxCPM2, MOSS v1.5, Chatterbox V3 |
 | CPU draft, no GPU | | KittenTTS 2 nano via `engines/kitten_run.py` (preset voices, no cloning; `--model pico` for the smallest). Measured 2026-12-03 on a 24-thread CPU, 3 lines, faster-whisper small.en: nano RTF 0.045, pico 0.028, Kokoro int8 ONNX 0.133; WER the same for all three (only number formatting, "42" for forty-two); download nano 29 MB, pico 13 MB, Kokoro 121 MB. Its pip package pulls torch, so give it its own venv. Apache-2.0 code and weights. Timing passes only: by ear (2026-12-05, 3 lines vs nano, pico, Kokoro) Kokoro won both lines that got a clear pick and KittenTTS is not pleasant to listen to, so never ship or review its audio; use Kokoro or a GPU engine for listenable drafts |

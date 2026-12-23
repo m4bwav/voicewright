@@ -30,6 +30,7 @@ Found while running the wiki's examples against 0.9.0.
 - references/engines.md: engines, model names and licences checked again. Hume's speech API is retired. Higgs TTS 3 is non-commercial apart from a creator grant, not free for a credit. ElevenLabs design and conversion have new models that a call must name. ZONOS3-Mini is the next engine to test.
 - references/rights.md: ad disclosure in California and New York, the EU marking duty for makers of voice models, where the NO FAKES Act stands.
 - An installed copy no longer carries the changelog of versions up to 0.5.3.
+- `engines/indextts25.py`: job keys `target_s`, `duration_factor`, `emo_ref`, `emo_vector` and `emo_alpha`; jobs are checked before the model loads, and a stopped run leaves no half-finished take. Because: the engine recommended for acted emotion could not be given an emotion, and generate.md credited the length control to IndexTTS-2, whose release does not have it (https://github.com/index-tts/index-tts). Measured on a stand-in without the model: 2 of 23 held-out lines within 10% of a target length before, 23 after. Nobody has listened to it yet.
 
 ## 0.8.0 (2026-12-21)
 
@@ -39,6 +40,7 @@ Found while running the wiki's examples against 0.9.0.
 ## 0.7.0 (2026-12-17)
 
 - `words --transcribe --model cohere`: Cohere Transcribe 2.0 (CohereLabs, Apache-2.0, 2.1B) as an optional GPU backend; faster-whisper small on CPU stays the default. Because: on the same clips, scored with `words`' own normaliser, dev set (15 LibriSpeech dev-clean utterances, 16 Chatterbox takes) WER 1.46% against 3.66%; held-out set (15 other LibriSpeech utterances, 16 Qwen3 takes) LibriSpeech WER 1.40% against 7.48%; on clean TTS takes 0 errors against 2 in 212 words. RTF 0.067 to 0.137 on an RTX 5060 Ti against 0.27 to 0.52 on CPU, 4.1 GB VRAM peak. On a runaway-stutter take it writes every repeated word (WER 10.2, all `repeated`) where faster-whisper glued them into one token; both flag it. It gives no language probability or log-prob, so WRONGLANG and the low-confidence UNSCORED stay faster-whisper only; `--lang` outside its 14 languages exits 2. Needs torch and transformers 5.27+ (`use_kernels=False`, since the hub kernel needs triton, absent on Windows).
+- No-speech gate: silence, DC offset and low hiss fail and never reach ASR. `measure`, `words` and `takes` count seconds of 50 ms frames above -50 dBFS RMS once the DC offset is removed, and under 0.2 s is a hard fault. `words` scores the clip WER 1.0 (CHECK) without running speech recognition and reports any transcript as ignored. Because: the relative 30 dB frame rule read silence, an offset and hiss as speech, so `takes` without speech recognition kept silent takes over the spoken one.
 
 ## 0.6.0 (2026-12-16)
 

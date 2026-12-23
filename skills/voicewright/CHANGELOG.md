@@ -2,8 +2,11 @@
 
 The skill: [SKILL.md](SKILL.md). Lessons: [LEARNINGS.md](LEARNINGS.md). Test runs: [TESTS.md](TESTS.md). Sources: [RESEARCH.md](RESEARCH.md). Versions 0.1.0 to 0.5.3: repository `ai-docs/notes/changelog-0.1-to-0.5.md`.
 
-## Unreleased
+## 0.9.2 (2026-12-23)
 
+- `words` and `takes`: a number written in digits matches the same number spoken (3rd, $20, 2.5, 1987, 2,500,000, up to 999 trillion). Because: transcribers write digits, so a take that read "third" or "nineteen eighty-seven" correctly got a CHECK in `words` and was dropped by `takes`. Words are never rewritten, so a lost "and" is still an error.
+- The numbers of a line must also come in the same order. Before, only their words were counted, so 4185 heard as 1485 passed.
+- The point of a decimal belongs to the number: 3.14 heard as "three one four" is a critical error. Only a number that can be a time or a price may be read without it.
 - references/generate.md: a ratio like 1:10 is spoken as "1 to 10" since 0.5.1; the page still said that it stays.
 
 ## 0.9.1 (2026-12-22)

@@ -2,6 +2,10 @@
 
 The skill: [SKILL.md](SKILL.md). Lessons: [LEARNINGS.md](LEARNINGS.md). Test runs: [TESTS.md](TESTS.md). Sources: [RESEARCH.md](RESEARCH.md). Versions 0.1.0 to 0.5.3: repository `ai-docs/notes/changelog-0.1-to-0.5.md`.
 
+## 0.9.3 (2026-12-23)
+
+- `vw.py` gives ffmpeg no standard input. Because: ffmpeg reads key presses from the input it inherits. In a shell loop such as `while read f; do ... "$f"; done` it took file names out of the list (of five names two were left), and a `q` in there ended a file early with exit code 0; a clip was read for 506 of its 1,200 seconds, so its checks spoke about a part of it.
+
 ## 0.9.2 (2026-12-23)
 
 - `words` and `takes`: a number written in digits matches the same number spoken (3rd, $20, 2.5, 1987, 2,500,000, up to 999 trillion). Because: transcribers write digits, so a take that read "third" or "nineteen eighty-seven" correctly got a CHECK in `words` and was dropped by `takes`. Words are never rewritten, so a lost "and" is still an error.

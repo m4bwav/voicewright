@@ -31,7 +31,7 @@ import urllib.request
 import wave
 from pathlib import Path
 
-VERSION = "0.9.2"
+VERSION = "0.9.3"
 SCHEMA = 1
 MODEL_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_CAM++.onnx"
 MODEL_NAME = "wespeaker_en_voxceleb_CAM++.onnx"
@@ -93,7 +93,7 @@ def to_wav(path, rate=None):
     cmd = ["ffmpeg", "-y", "-v", "error", "-i", str(path), "-ac", "1", "-c:a", "pcm_s16le"]
     if rate:
         cmd += ["-ar", str(rate)]
-    subprocess.run(cmd + [tmp], check=True)
+    subprocess.run(cmd + [tmp], check=True, stdin=subprocess.DEVNULL)
     return tmp, True
 
 
@@ -793,7 +793,7 @@ def cmd_finish(a):
         gain = sum(t["rms"]) / 2 - measure_level(pcm, sr)["rms_db"]
         level = "volume=%.1fdB,alimiter=limit=%.3f" % (gain, 10 ** (t["peak"] / 20))
     cmd = ["ffmpeg", "-y", "-v", "error", "-i", a.input, "-af", trim + "," + level, "-ac", "1", "-ar", str(t["rate"]), "-c:a", "pcm_s16le", a.out]
-    subprocess.run(cmd, check=True)
+    subprocess.run(cmd, check=True, stdin=subprocess.DEVNULL)
     print("%s: %s (%s)" % (a.out, a.dest, t["note"]))
     return 0
 
@@ -818,17 +818,17 @@ def cmd_review(a):
     try:
         lst = Path(tmp) / "l.txt"
         gap = Path(tmp) / "gap.wav"
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono", "-t", "0.7", "-c:a", "pcm_s16le", str(gap)], check=True)
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono", "-t", "0.7", "-c:a", "pcm_s16le", str(gap)], check=True, stdin=subprocess.DEVNULL)
         for i, p in enumerate(files):
             c = Path(tmp) / ("c%d.wav" % i)
-            subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", p, "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", str(c)], check=True)
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", p, "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", str(c)], check=True, stdin=subprocess.DEVNULL)
             pcm, sr = read_pcm(c)
             rows.append("%7.2f  %s" % (t, p))
             t += len(pcm) / sr + 0.7
             inputs += ["file '%s'" % c.as_posix(), "file '%s'" % gap.as_posix()]
         lst.write_text("\n".join(inputs), encoding="utf-8")
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-c:a", "pcm_s16le", a.out], check=True)
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-c:a", "pcm_s16le", a.out], check=True, stdin=subprocess.DEVNULL)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     write_lf(Path(a.out + ".txt"), "\n".join(rows) + "\n")

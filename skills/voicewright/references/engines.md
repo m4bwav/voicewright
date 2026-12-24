@@ -31,6 +31,8 @@ VoxCPM2 clones closer when the job carries the reference transcript (`ref_text`)
 
 Licence traps, read 2026-12-22. No commercial use: the weights of OmniVoice and F5-TTS (CC BY-NC), Voxtral, Breeze, Fish S2 Pro, VibeVoice (tagged MIT, but its card says research only), every Phonon model except 31M English. Fish Drama 3 allows it under USD 500,000 revenue, affiliates included; Tontaube V1.1 under EUR 200,000, with a credit; IndexTTS has revenue and user caps. Higgs TTS 3 is non-commercial except for a creator grant: podcasts, videos, audiobooks and posts on channels you own, with a credit. A game is not named there and a product or service is excluded, so ask Boson first. Read the licence on the day.
 
+8 GB PC fits: VoxCPM2 on an RTX 3070, 63 cloned clips (14.3 minutes of audio) in about 25 minutes, 2026-12-23.
+
 16 GB PC fits: Qwen3, VoxCPM2, Chatterbox, CosyVoice3, IndexTTS-2.5 and Ming-3.0 tiny (both rendered here 2026-11-06; Ming needs torch cu128 and `triton-windows` on Windows, not its cu118 pins). No: Drama 3. A Mac listing in mlx-audio is not a tested fit.
 
 ## Singing

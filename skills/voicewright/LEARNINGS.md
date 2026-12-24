@@ -4,6 +4,30 @@ Procedural lessons for [SKILL.md](SKILL.md). Trigger and Hypothesis are required
 
 ## Active
 
+### L-016 · 2026-12-24 · `join-before-done`: a story was joined before its last pieces existed
+- Trigger: pieces were joined while the batch still ran. One 97 s story came out at 59 s and another lost its last paragraph; the join script only looked for gaps in the numbers
+- Hypothesis: a batch renders in order, so the pieces so far always look complete
+- Rule: take the list of pieces from the job file, not from the folder, and check the joined clip against its whole text
+- Evidence: both clips were found by comparing a transcript with the script (167 of 273 words heard in one)
+- Scope: skill
+- Status: new · helpful 0 · harmful 0 · last_confirmed 2026-12-24
+
+### L-015 · 2026-12-23 · `one-sound-from-a-swear-word`: "city" was heard as "shitty"
+- Trigger: a listener heard it in a finished VoxCPM2 narration. Speech-to-text wrote "city", and the hiss measured as a normal "s"
+- Hypothesis: a transcriber picks the likely word, so it repairs exactly this kind of slip
+- Rule: render such a line with several seeds, cut the phrase out of each, and let a person pick. Keep the pieces of finished clips, so that only one line has to be made again
+- Evidence: the listener's report, and their pick from several takes, 2026-12-23
+- Scope: skill
+- Status: new · helpful 1 · harmful 0 · last_confirmed 2026-12-23
+
+### L-014 · 2026-12-24 · `plain-name-first`: hyphenated respellings broke names the engine could already say
+- Trigger: a listener questioned a place name. VoxCPM2 read "Duh-mah-puh-liss" as "Duma-palis", "Ann-iss-tun" as "Annis-toon" and "Duh-kay-ter" as "duke hater"
+- Hypothesis: the engine reads each hyphenated part as a word of its own, so the stress is lost
+- Rule: render the normal spelling first. If it is wrong, respell as one word, and render both
+- Evidence: plain Demopolis, Anniston and Decatur came out right, and so did the one-word "Duhlonnega", whose hyphenated form broke up. By transcript, one voice. A risk, not a law: 19 other hyphenated names in 33 clips showed no clear fault in a transcript. `words` passed all four bad Demopolis and Anniston takes; with the names as `critical` it flagged all four, and also two good takes that it spelled "Aniston"
+- Scope: skill
+- Status: new · helpful 1 · harmful 0 · last_confirmed 2026-12-24
+
 ### L-013 · 2026-12-22 · `no-line-beats-the-next-line`: a guess by position hid a naming mismatch
 - Trigger: running the wiki examples, `words` failed a correct read of line 01 with the words of line 02; the script's id was `keeper_01`, the file's was read as `01`
 - Hypothesis: the fallback for scripts without ids also ran when ids were there and did not fit, so a wrong name looked like a bad read
@@ -63,7 +87,7 @@ Procedural lessons for [SKILL.md](SKILL.md). Trigger and Hypothesis are required
 ### L-006 · 2026-11-29 · `respell-short-names`: "Abi" was read as "Obi"
 - Trigger: Qwen3 VoiceDesign read "Happy birthday, Abi!" with a long O; the user heard it and asked for a short a
 - Hypothesis: short or rare names have no fixed reading, so the model guesses the vowel
-- Rule: for names, write the line as it should sound ("Abby", "Ab-ee") in the TTS text only; keep the true spelling on screen; ask the listener to check the name first
+- Rule: when a name reads wrong in its normal spelling (L-014), write it as it should sound ("Abby") in the TTS text only; keep the true spelling on screen; ask the listener to check the name first
 - Evidence: the listener's correction, 2026-11-29
 - Scope: skill
 - Status: new · helpful 0 · harmful 0 · last_confirmed 2026-11-29

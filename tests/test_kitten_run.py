@@ -25,6 +25,18 @@ class KittenRun(unittest.TestCase):
             self.assertEqual(kr.pending(json.loads(jobs.read_text())), [])
             self.assertEqual(kr.main([str(jobs)]), 0)
 
+    def test_empty_text_stops_before_the_engine_loads(self):
+        with tempfile.TemporaryDirectory() as d:
+            jobs = Path(d, "jobs.json")
+            for text in ("", "  \n", None):
+                jobs.write_text(json.dumps([{"out": d + "/a.wav", "text": "hi"}, {"out": d + "/b.wav", "text": text}]), encoding="utf-8")
+                with self.assertRaisesRegex(SystemExit, r"job 2 \(.*b\.wav\): no text$"):
+                    kr.main([str(jobs)])
+            jobs.write_text(json.dumps([{"text": "hi"}]), encoding="utf-8")
+            with self.assertRaisesRegex(SystemExit, r"job 1 \(\?\): no out"):
+                kr.main([str(jobs)])
+            self.assertEqual([p.name for p in Path(d).iterdir()], ["jobs.json"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -19,6 +19,11 @@ from pathlib import Path
 MODELS = {"nano": ("KittenML/kitten-tts-2-nano", None), "pico": ("KittenML/kitten-tts-2-pico", "int4")}
 
 
+def check(j):
+    """What is missing in one job, as a list. The engine writes a wav even for an empty text."""
+    return ["no %s" % k for k in ("out", "text") if not str(j.get(k) or "").strip()]
+
+
 def pending(jobs):
     return [j for j in jobs if not Path(j["out"]).exists()]
 
@@ -28,7 +33,11 @@ def main(argv=None):
     ap.add_argument("jobs")
     ap.add_argument("--model", choices=sorted(MODELS), default="nano")
     a = ap.parse_args(argv)
-    jobs = pending(json.loads(Path(a.jobs).read_text(encoding="utf-8")))
+    jobs = json.loads(Path(a.jobs).read_text(encoding="utf-8"))
+    bad = ["job %d (%s): %s" % (i, j.get("out") or "?", ", ".join(check(j))) for i, j in enumerate(jobs, 1) if check(j)]
+    if bad:
+        raise SystemExit("bad jobs, nothing was made: " + "; ".join(bad))
+    jobs = pending(jobs)
     if not jobs:
         print("DONE", flush=True)
         return 0

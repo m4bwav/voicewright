@@ -4,6 +4,14 @@ Procedural lessons for [SKILL.md](SKILL.md). Trigger and Hypothesis are required
 
 ## Active
 
+### L-017 · 2026-12-26 · `idle-card`: training was slow while the card had nothing to do
+- Trigger: a Piper fine-tune crawled. The card was mostly idle, one CPU core was full, and the clips were read from a Windows folder into Docker
+- Hypothesis: a slow run is blamed on the card, but small models wait on files and on many small steps
+- Rule: look at the card's use before changing the batch. Move the data to the container's own disk, save checkpoints less often, and time 100 seconds before starting a run of hours
+- Evidence: about 0.5 steps a second from the Windows folder, 0.9 while warming up from a volume, 1.7 to 1.8 later in the run
+- Scope: skill
+- Status: new · helpful 1 · harmful 0 · last_confirmed 2026-12-26
+
 ### L-013 · 2026-12-22 · `no-line-beats-the-next-line`: a guess by position hid a naming mismatch
 - Trigger: running the wiki examples, `words` failed a correct read of line 01 with the words of line 02; the script's id was `keeper_01`, the file's was read as `01`
 - Hypothesis: the fallback for scripts without ids also ran when ids were there and did not fit, so a wrong name looked like a bad read

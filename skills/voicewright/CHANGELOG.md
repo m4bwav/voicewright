@@ -2,6 +2,10 @@
 
 The skill: [SKILL.md](SKILL.md). Lessons: [LEARNINGS.md](LEARNINGS.md). Test runs: [TESTS.md](TESTS.md). Sources: [RESEARCH.md](RESEARCH.md). Versions 0.1.0 to 0.5.3: repository `ai-docs/notes/changelog-0.1-to-0.5.md`.
 
+## 0.9.4 (2026-12-25)
+
+- `engines/kitten_run.py` stops with the number of the job when a text or an output name is missing, before the model loads. Because: KittenTTS makes a wav from an empty text, so a hole in a script came out as a finished line.
+
 ## 0.9.3 (2026-12-23)
 
 - `vw.py` gives ffmpeg no standard input. Because: ffmpeg reads key presses from the input it inherits. In a shell loop such as `while read f; do ... "$f"; done` it took file names out of the list (of five names two were left), and a `q` in there ended a file early with exit code 0; a clip was read for 506 of its 1,200 seconds, so its checks spoke about a part of it.

@@ -59,6 +59,8 @@ claude plugin marketplace add m4bwav/voicewright
 claude plugin install voicewright@voicewright
 ```
 
+Google Antigravity: `agy plugin install https://github.com/m4bwav/voicewright`.
+
 The bible and level checks need only Python 3.9+ ([how to install](https://github.com/m4bwav/voicewright/wiki/Install-Python)). Pitch and spectrum need numpy. Identity checks need numpy, onnxruntime and a 27 MB speaker model (`vw.py setup`; WeSpeaker CAM++, CC BY 4.0; [how to install](https://github.com/m4bwav/voicewright/wiki/Install-Python#add-numpy-onnxruntime-and-the-speaker-model)). `finish` and `review` need ffmpeg ([how to install](https://github.com/m4bwav/voicewright/wiki/Install-Ffmpeg)). Engines are separate: voicewright helps pick one and includes batch runners for VoxCPM2, Qwen3-TTS, Chatterbox, IndexTTS-2.5 and Ming-3.0.
 
 ## How far to trust the numbers

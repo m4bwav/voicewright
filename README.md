@@ -17,7 +17,11 @@ Generated voices tend to fail the same ways: ten characters collapse into a few 
 | `vw.py cast` | Are any two voices in this cast too close? |
 | `vw.py library` | Is this new voice one we already used, or an engine preset? |
 | `vw.py line` | Is this line still nearest to its own voice, or has it drifted? |
-| `vw.py measure` | Clipping, noise floor, level jumps, long tails, sibilance, steady tones, flat reads |
+| `vw.py measure` | Clipping, noise floor, level jumps, long tails, sibilance, steady tones, flat reads, a take without speech |
+| `vw.py say` | How should the engine read `O(n)`, `26x` or `5 kg`? |
+| `vw.py words` | Did the take say what the script says, numbers and negations included? |
+| `vw.py takes` | Which takes of a line are worth a listen? |
+| `vw.py splice` | Can one phrase be replaced in a good take? |
 | `vw.py validate` | Can every voice be rebuilt from these files? |
 | `vw.py finish` | Trim and level for film, game, narration, audiobook or web |
 | `vw.py review` | One clip of the whole batch to listen to |
@@ -61,7 +65,7 @@ claude plugin install voicewright@voicewright
 
 Google Antigravity: `agy plugin install https://github.com/m4bwav/voicewright`.
 
-The bible and level checks need only Python 3.9+ ([how to install](https://github.com/m4bwav/voicewright/wiki/Install-Python)). Pitch and spectrum need numpy. Identity checks need numpy, onnxruntime and a 27 MB speaker model (`vw.py setup`; WeSpeaker CAM++, CC BY 4.0; [how to install](https://github.com/m4bwav/voicewright/wiki/Install-Python#add-numpy-onnxruntime-and-the-speaker-model)). `finish` and `review` need ffmpeg ([how to install](https://github.com/m4bwav/voicewright/wiki/Install-Ffmpeg)). Engines are separate: voicewright helps pick one and includes batch runners for VoxCPM2, Qwen3-TTS, Chatterbox, IndexTTS-2.5 and Ming-3.0.
+The bible and level checks need only Python 3.9+ ([how to install](https://github.com/m4bwav/voicewright/wiki/Install-Python)). Pitch and spectrum need numpy. Identity checks need numpy, onnxruntime and a 27 MB speaker model (`vw.py setup`; WeSpeaker CAM++, CC BY 4.0; [how to install](https://github.com/m4bwav/voicewright/wiki/Install-Python#add-numpy-onnxruntime-and-the-speaker-model)). `finish` and `review` need ffmpeg ([how to install](https://github.com/m4bwav/voicewright/wiki/Install-Ffmpeg)). Engines are separate: voicewright helps pick one and includes batch runners for VoxCPM2, Qwen3-TTS, Chatterbox, IndexTTS-2.5 (with a target length and an emotion per line), Ming-3.0, KittenTTS and VoxMel (personal projects only).
 
 ## How far to trust the numbers
 

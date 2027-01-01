@@ -1,6 +1,6 @@
 # GitHub wiki notes
 
-Wiki https://github.com/m4bwav/voicewright/wiki, describing 0.9.1. Working copy: `Ai/voicewright.wiki`, branch master, plain push.
+Wiki https://github.com/m4bwav/voicewright/wiki, describing 0.9.5. Working copy: `Ai/voicewright.wiki`, branch master, plain push.
 
 Pages: Home, Getting-Started, Commands, The-Voice-Bible, Reading-The-Numbers, Errors-And-Edge-Cases, FAQ, Versions-And-Upgrading, Development, _Sidebar, _Footer.
 

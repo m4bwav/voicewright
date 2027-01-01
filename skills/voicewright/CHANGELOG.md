@@ -2,6 +2,10 @@
 
 The skill: [SKILL.md](SKILL.md). Lessons: [LEARNINGS.md](LEARNINGS.md). Test runs: [TESTS.md](TESTS.md). Sources: [RESEARCH.md](RESEARCH.md). Versions 0.1.0 to 0.5.3: repository `ai-docs/notes/changelog-0.1-to-0.5.md`.
 
+## 0.9.5 (2027-01-01)
+
+- references/finish.md: how loud the shared room tone has to be, and how to find the line that stands out of it. Because: the range there (-50 to -60 dB) was lightly sourced, and its lower end leaves a line standing out in 10 of 17 sets of generated lines. The idea that the background of neighbouring lines has to match, lows included, is from John Purcell, Dialogue Editing for Motion Pictures, 2007, ch. 1 and 9 (p. 3, 102); the numbers are ours. Not built: a check that compares neighbouring lines. Steps over 6 dB stood at a fifth to a third of the joins before any bed was laid, so it would fire on every ordinary set.
+
 ## 0.9.4 (2026-12-25)
 
 - `engines/kitten_run.py` stops with the number of the job when a text or an output name is missing, before the model loads. Because: KittenTTS makes a wav from an empty text, so a hole in a script came out as a finished line.

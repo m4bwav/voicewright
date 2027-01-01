@@ -33,6 +33,10 @@ An accent is part of who someone is, not a colour. Use one only when the charact
 
 When two voices sit close, change several of pitch, texture, pace, rhythm and resonance at once, then prove it with `VW cast` (acting craft, untested on engines). In order of cost: different traits (if every prompt gives the same speaker, change engine first: Qwen3 VoiceDesign collapsed young female mezzo prompts, VoxCPM2 did not); a different seed (works only on engines with no fixed speaker); a different reference with unusual material you have rights to; speaker-embedding blending where the engine exposes it; voice conversion over a base performance. Blends far from training data hold less steadily. Formant and pitch moves over about 2 semitones start to sound processed: listen.
 
+On VoxCPM2 the seed picks the speaker more than the words do. Measured 2027-01-01, 17 descriptions of mature women by 3 seeds, CAM++ cosine: same seed with another description, median 0.41 and 25% at 0.55 or over; same description with another seed, 0.26 and 4%; neither shared, 0.20 and 1%. So a new voice for the cast gets a new seed as well as a new description, and every description is tried on several seeds (L-018).
+
+A pitch word is a wish. "Deep contralto" came out at 244, 157 and 152 Hz on three seeds, and "low velvety voice" at 277, 176 and 179. Measure each take and choose by the number, then by ear. Low is not rough: compare the harmonics-to-noise ratio and shimmer of candidates (Praat, through parselmouth) and listen first to the ones that are low and clean. Six of the 51 takes came out at 100 to 134 Hz, where men usually speak: check that a low take still sounds like the person described.
+
 Alike voices also separate by style: turn gap, rate, pitch range and loudness. Give speakers in a scene different tempos so it does not run at one pace (book rule, unverified).
 
 ## Proving it

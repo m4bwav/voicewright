@@ -4,6 +4,30 @@ Procedural lessons for [SKILL.md](SKILL.md). Trigger and Hypothesis are required
 
 ## Active
 
+### L-019 · 2026-12-30 · `teacher-faults-stay`: a harsh sample became a harsh voice after 15 hours
+- Trigger: a listener called a trained voice "way too harsh" with poor pacing. It read at 199 words a minute where the accepted voices read at 151 to 174, and its teacher's sample measured as rough as the voice did
+- Hypothesis: samples were judged for accent and words only, and training copies everything else as well
+- Rule: before a long training run, measure the sample's harmonics-to-noise ratio, shimmer and words a minute next to a voice the listener accepts, and have the listener hear the sample
+- Evidence: harmonics and shimmer, sample then voice: 8.1 dB and 15.5, 8.9 and 15.2 (rejected); 16.6 and 6.1, 15.7 and 6.7 ("sounds better")
+- Scope: skill
+- Status: new · helpful 1 · harmful 0 · last_confirmed 2027-01-01
+
+### L-018 · 2027-01-01 · `same-seed-same-person`: every new voice sounded like the last one
+- Trigger: a listener said "you keep producing the same voice". The descriptions shared most of their words (warm, Southern, unhurried) and most of the kept samples came from one seed
+- Hypothesis: with no reference clip, the seed fixes the starting noise, and the noise decides much of who speaks
+- Rule: on VoxCPM2 design, give each voice in a cast its own seed and its own description, render each description on three seeds or more, and check the new voice against the ones already in use with `VW cast`
+- Evidence: 51 takes, 17 descriptions by 3 seeds: median cosine 0.41 for the same seed, 0.26 for the same description, 0.20 for neither. One engine, mature women only
+- Scope: skill
+- Status: new · helpful 1 · harmful 0 · last_confirmed 2027-01-01
+
+### L-017 · 2026-12-26 · `idle-card`: training was slow while the card had nothing to do
+- Trigger: a Piper fine-tune crawled. The card was mostly idle, one CPU core was full, and the clips were read from a Windows folder into Docker
+- Hypothesis: a slow run is blamed on the card, but small models wait on files and on many small steps
+- Rule: look at the card's use before changing the batch. Move the data to the container's own disk, save checkpoints less often, and time 100 seconds before starting a run of hours
+- Evidence: about 0.5 steps a second from the Windows folder, 0.9 while warming up from a volume, 1.7 to 1.8 later in the run
+- Scope: skill
+- Status: new · helpful 1 · harmful 0 · last_confirmed 2026-12-26
+
 ### L-013 · 2026-12-22 · `no-line-beats-the-next-line`: a guess by position hid a naming mismatch
 - Trigger: running the wiki examples, `words` failed a correct read of line 01 with the words of line 02; the script's id was `keeper_01`, the file's was read as `01`
 - Hypothesis: the fallback for scripts without ids also ran when ids were there and did not fit, so a wrong name looked like a bad read

@@ -24,7 +24,7 @@ Read `evergreen.json`. If `contradiction` is set or today is on or after `next_d
 
 ## Step 2: pick the engine
 
-By job, licence and hardware, one engine per project: [references/engines.md](references/engines.md). Say the pick and why in one line. Installing an engine, a node or a large model, and any paid API call, needs the user's yes first; use what is installed meanwhile. A non-commercial licence blocks shipping: check before the first render.
+By job, licence and hardware, one engine per project: [references/engines.md](references/engines.md). For a voice that speaks offline inside an app: [references/on-device.md](references/on-device.md). Say the pick and why in one line. Installing an engine, a node or a large model, and any paid API call, needs the user's yes first; use what is installed meanwhile. A non-commercial licence blocks shipping: check before the first render.
 
 ## Step 3: design a voice
 

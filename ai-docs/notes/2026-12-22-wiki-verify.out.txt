@@ -1,6 +1,6 @@
 === version ===
 $ vw.py --version
-0.9.1
+0.9.5
 $ echo $?
 0
 === init ===
@@ -168,6 +168,25 @@ $ echo $?
 === review ===
 $ vw.py review voices/keeper.wav voices/maid.wav --out review.wav
 review.wav: 2 clips, 9.4 s; timing in review.wav.txt
+$ echo $?
+0
+=== words, digits ===
+$ vw.py words lines/keeper_03_t1.wav lines/keeper_03_t2.wav lines/keeper_04_t1.wav --text numbers.json --asr heard.json --lang en
+PASS lines/keeper_03_t1.wav  wer 0.000 sub 0 del 0 ins 0 s/word 0.4  cps 15.94
+CHECK lines/keeper_03_t2.wav  no speech: 0.0 s above -50.0 dBFS, wer 1.000 (ASR heard 'thank you' in it: ignored) skipped: in nineteen eighty seven the third ferry cost twenty dollars s/word 0.4  cps None
+CHECK lines/keeper_04_t1.wav  wer 0.571 sub 2 del 0 ins 2 inserted: one thousand critical (script>heard): eight 1>0, eighty 0>1, hundred 0>1, thousand 0>1 s/word 0.57  cps 7.81
+$ echo $?
+1
+=== measure, no speech ===
+$ vw.py measure lines/keeper_03_t2.wav
+lines/keeper_03_t2.wav  duration_s=4.0 rate=16000 peak_db=-40.8 clipped_samples=0 rms_db=-40.8 noise_floor_db=-40.8 speech_s=0.0 speech_rms_db=-40.8 tail_s=0.0 head_s=0.0 max_phrase_jump_db=0.0 spectrum=skipped: no speech
+  FAIL no speech: 0.0 s above -50.0 dBFS after DC removal (silence, offset or hiss: re-render)
+  warn noise floor -40.8 dB (want -60.0 or lower)
+$ echo $?
+1
+=== finish film ===
+$ vw.py finish voices/keeper.wav keeper_film.wav --dest film
+keeper_film.wav: film (dialogue-gated streaming delivery, secondary sources)
 $ echo $?
 0
 === line, a reference is missing ===

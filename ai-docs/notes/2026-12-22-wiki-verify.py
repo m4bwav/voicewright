@@ -7,7 +7,7 @@ from array import array
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
-REF = sys.argv[1] if len(sys.argv) > 1 else "v0.9.1"
+REF = sys.argv[1] if len(sys.argv) > 1 else "v0.9.5"
 ROOT = Path(tempfile.mkdtemp(prefix="vw-wiki-"))
 if Path(REF).is_dir():
     shutil.copytree(Path(REF) / "skills", ROOT / "plugin/skills")
@@ -104,6 +104,22 @@ term("splice", "vw.py splice lines/keeper_01_t2.wav lines/keeper_01_t1.wav --at 
 term("finish", "vw.py finish voices/keeper.wav keeper_game.wav --dest game")
 term("finish unknown", "vw.py finish voices/keeper.wav x.wav --dest radio")
 term("review", "vw.py review voices/keeper.wav voices/maid.wav --out review.wav")
+# 0.9.2: digits in a transcript, the order of numbers, a take without speech
+(GAME / "numbers.json").write_text(json.dumps([
+    {"id": "03", "text": "In nineteen eighty-seven the third ferry cost twenty dollars."},
+    {"id": "04", "text": "The code is four one eight five."}]), encoding="utf-8")
+talk(GAME / "lines/keeper_03_t1.wav", 96, [452, 1105, 2395], 24)
+talk(GAME / "lines/keeper_04_t1.wav", 95, [451, 1102, 2405], 25)
+with wave.open(str(GAME / "lines/keeper_03_t2.wav"), "wb") as w:
+    w.setparams((1, 2, 16000, 0, "NONE", ""))
+    w.writeframes(array("h", [300] * 64000).tobytes())  # four seconds of a constant offset: no sound at all
+(GAME / "heard.json").write_text(json.dumps({
+    "keeper_03_t1.wav": "in 1987 the 3rd ferry cost $20",
+    "keeper_03_t2.wav": "thank you",
+    "keeper_04_t1.wav": "the code is 1485"}), encoding="utf-8")
+term("words, digits", "vw.py words lines/keeper_03_t1.wav lines/keeper_03_t2.wav lines/keeper_04_t1.wav --text numbers.json --asr heard.json --lang en")
+term("measure, no speech", "vw.py measure lines/keeper_03_t2.wav")
+term("finish film", "vw.py finish voices/keeper.wav keeper_film.wav --dest film")
 (GAME / "voices/captain.wav").unlink()
 term("line, a reference is missing", "vw.py line voices.json keeper lines/keeper_01_t1.wav")
 (GAME / "voices/keeper.wav").write_bytes((GAME / "voices/keeper.wav").read_bytes() + b"\0\0")
